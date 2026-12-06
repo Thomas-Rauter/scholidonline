@@ -371,10 +371,10 @@ testthat::test_that(
       "doi.org" = "doi.org",
       "eutils.ncbi.nlm.nih.gov" = "ncbi",
       "export.arxiv.org" = "arxiv",
+      "pmc.ncbi.nlm.nih.gov" = "ncbi",
       "pub.orcid.org" = "orcid",
       "rest.uniprot.org" = "uniprot",
-      "www.ebi.ac.uk" = "epmc",
-      "www.ncbi.nlm.nih.gov" = "ncbi"
+      "www.ebi.ac.uk" = "epmc"
     )
     providers <- unname(host_provider[hosts])
 
@@ -515,7 +515,7 @@ testthat::test_that(
         if (!is.null(query$ids)) {
           records <- lapply(
             ids,
-            function(id) list(requested_id = id, pmcid = id, pmid = "1")
+            function(id) list(`requested-id` = id, pmcid = id, pmid = "1")
           )
           return(httr2::response_json(body = list(records = records)))
         }

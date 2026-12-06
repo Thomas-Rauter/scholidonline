@@ -69,3 +69,13 @@ testthat::test_that("id_links checks PMCID vectors with NCBI", {
     c("ncbi", "ncbi")
   )
 })
+
+testthat::test_that("NCBI links a PMID that is not in PMC to its DOI (B6)", {
+  skip_if_no_internet_for_live_tests()
+
+  out <- id_links("31452104", provider = "ncbi", quiet = TRUE)
+
+  testthat::expect_identical(out$linked_type, "doi")
+  testthat::expect_identical(out$linked_id, "10.1007/978-1-4939-9752-7_10")
+  testthat::expect_identical(out$provider, "ncbi")
+})

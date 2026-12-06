@@ -176,10 +176,19 @@ testthat::test_that(
         list(
           result = list(
             `31452104` = list(
+              uid = "31452104",
               title = "Molegro Virtual Docker for Docking.",
               pubdate = "2019",
               source = "Methods Mol Biol",
-              elocationid = "10.1007/978-1-4939-9752-7_19"
+              elocationid = "doi: 10.1007/978-1-4939-9752-7_19",
+              articleids = list(
+                list(idtype = "pubmed", idtypen = 1L, value = "31452104"),
+                list(
+                  idtype = "doi",
+                  idtypen = 3L,
+                  value = "10.1007/978-1-4939-9752-7_19"
+                )
+              )
             )
           )
         )
@@ -588,14 +597,18 @@ testthat::test_that(
         list(
           result = list(
             `6784763` = list(
+              uid = "6784763",
               title = paste(
                 "Talc, Asbestos, and Epidemiology:",
                 "Corporate Influence and Scientific Incognizance."
               ),
               pubdate = "2019 Nov",
               source = "Epidemiology",
-              elocationid = "10.1097/EDE.0000000000001091",
-              pmid = "31469695"
+              articleids = list(
+                list(idtype = "pmid", value = "31469695"),
+                list(idtype = "pmcid", value = "PMC6784763"),
+                list(idtype = "doi", value = "10.1097/EDE.0000000000001091")
+              )
             )
           )
         )

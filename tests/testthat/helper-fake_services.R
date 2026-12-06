@@ -4,24 +4,30 @@
 # The fakes answer like the real services: their responses have the shape of
 # real responses captured on 2026-12-06, cut down to the fields
 # scholidonline reads, and arXiv lists its entries in a different order from
-# the request. Each knows the two articles in `fake_articles`; Crossref knows
-# only the second, and doi.org also knows the arXiv DOI `fake_datacite_doi`,
-# which only DataCite has.
+# the request. Each knows the three articles in `fake_articles`, the third of
+# which is in PubMed but not in PMC, so the PMC ID Converter doesn't know it;
+# Crossref knows only the second, and doi.org also knows the arXiv DOI
+# `fake_datacite_doi`, which only DataCite has.
 
 
 fake_articles <- data.frame(
-  pmid = c("31469695", "23193287"),
-  pmcid = c("PMC6784763", "PMC3531190"),
-  doi = c("10.1097/EDE.0000000000001091", "10.1093/nar/gks1195"),
+  pmid = c("31469695", "23193287", "1"),
+  pmcid = c("PMC6784763", "PMC3531190", NA),
+  doi = c(
+    "10.1097/EDE.0000000000001091",
+    "10.1093/nar/gks1195",
+    "10.1016/0006-2944(75)90147-7"
+  ),
   title = c(
     paste(
       "Talc, Asbestos, and Epidemiology: Corporate Influence and",
       "Scientific Incognizance."
     ),
-    "GenBank."
+    "GenBank.",
+    "Formate assay in body fluids: application in methanol poisoning."
   ),
-  pubdate = c("2019 Nov", "2013 Jan"),
-  source = c("Epidemiology", "Nucleic Acids Res"),
+  pubdate = c("2019 Nov", "2013 Jan", "1975 Jun"),
+  source = c("Epidemiology", "Nucleic Acids Res", "Biochem Med"),
   stringsAsFactors = FALSE
 )
 
@@ -90,16 +96,29 @@ fake_esummary_record <- function(id, db) {
     )
   }
 
+  # Articles that are not in PMC have no "pmc" or "pmcid" article IDs, and
+  # older ones an empty elocationid.
+  pmc <- if (is.na(a$pmcid)) {
+    ""
+  } else {
+    sprintf(
+      paste0(
+        "{\"idtype\":\"pmc\",\"idtypen\":8,\"value\":\"%s\"},",
+        "{\"idtype\":\"pmcid\",\"idtypen\":5,\"value\":\"pmc-id: %s;\"},"
+      ),
+      a$pmcid, a$pmcid
+    )
+  }
+  elocationid <- if (is.na(a$pmcid)) "" else paste0("doi: ", a$doi)
+
   sprintf(
     paste0(
       "{\"uid\":\"%s\",\"pubdate\":\"%s\",\"source\":\"%s\",",
-      "\"title\":\"%s\",\"elocationid\":\"doi: %s\",\"articleids\":[",
-      "{\"idtype\":\"pubmed\",\"idtypen\":1,\"value\":\"%s\"},",
-      "{\"idtype\":\"pmc\",\"idtypen\":8,\"value\":\"%s\"},",
-      "{\"idtype\":\"pmcid\",\"idtypen\":5,\"value\":\"pmc-id: %s;\"},",
+      "\"title\":\"%s\",\"elocationid\":\"%s\",\"articleids\":[",
+      "{\"idtype\":\"pubmed\",\"idtypen\":1,\"value\":\"%s\"},%s",
       "{\"idtype\":\"doi\",\"idtypen\":3,\"value\":\"%s\"}]}"
     ),
-    id, a$pubdate, a$source, a$title, a$doi, id, a$pmcid, a$pmcid, a$doi
+    id, a$pubdate, a$source, a$title, elocationid, id, pmc, a$doi
   )
 }
 
@@ -140,7 +159,7 @@ fake_idconv <- function(ids) {
         pmid = match(id, fake_articles$pmid)
       )
 
-      if (is.na(row)) {
+      if (is.na(row) || is.na(fake_articles$pmcid[[row]])) {
         value <- if (identical(idtype, "pmid")) id else paste0("\"", id, "\"")
 
         return(
@@ -241,13 +260,14 @@ fake_epmc_search <- function(query) {
 
   if (!is.na(row)) {
     a <- fake_articles[row, ]
+    pmcid <- if (is.na(a$pmcid)) "" else sprintf("\"pmcid\":\"%s\",", a$pmcid)
     result <- sprintf(
       paste0(
-        "{\"id\":\"%s\",\"source\":\"MED\",\"pmid\":\"%s\",",
-        "\"pmcid\":\"%s\",\"doi\":\"%s\",\"title\":\"%s\",",
+        "{\"id\":\"%s\",\"source\":\"MED\",\"pmid\":\"%s\",%s",
+        "\"doi\":\"%s\",\"title\":\"%s\",",
         "\"journalTitle\":\"%s\",\"pubYear\":\"%s\"}"
       ),
-      a$pmid, a$pmid, a$pmcid, a$doi, a$title, a$source,
+      a$pmid, a$pmid, pmcid, a$doi, a$title, a$source,
       substr(a$pubdate, 1L, 4L)
     )
   }
@@ -358,7 +378,7 @@ local_fake_services <- function(
         utils::URLdecode(sub(prefix, "", path))
       }
 
-      service <- if (grepl("^https://(eutils|www)\\.ncbi\\.", path)) {
+      service <- if (grepl("^https://(eutils|pmc)\\.ncbi\\.", path)) {
         "ncbi"
       } else if (grepl("^https://export\\.arxiv\\.org/", path)) {
         "arxiv"

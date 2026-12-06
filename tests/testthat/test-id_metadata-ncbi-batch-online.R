@@ -71,3 +71,25 @@ testthat::test_that("id_metadata checks PMCID vectors with NCBI", {
     )
   )
 })
+
+testthat::test_that("NCBI metadata fills the cross-identifier columns (B1)", {
+  skip_if_no_internet_for_live_tests()
+
+  # 31452104 is in PubMed but not in PMC.
+  out <- id_metadata(
+    c("31469695", "PMC6784763", "31452104"),
+    provider = "ncbi",
+    quiet = TRUE
+  )
+
+  testthat::expect_identical(
+    out$doi,
+    c(
+      "10.1097/EDE.0000000000001091",
+      "10.1097/EDE.0000000000001091",
+      "10.1007/978-1-4939-9752-7_10"
+    )
+  )
+  testthat::expect_identical(out$pmid, c("31469695", "31469695", "31452104"))
+  testthat::expect_identical(out$pmcid, c("PMC6784763", "PMC6784763", NA))
+})

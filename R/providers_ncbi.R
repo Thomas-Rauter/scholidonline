@@ -1,10 +1,21 @@
+# NCBI providers for PMIDs and PMCIDs
+#
+# Each operation has a batch provider, which sends one request per chunk of
+# `.scholidonline_max_ids` identifiers. The scalar providers that the
+# registry names give the batch provider's answer for one identifier.
+#
+# PubMed ESummary records list the article's other identifiers in
+# `articleids` ("doi", and "pmc" for articles in PMC); PMC ESummary records
+# list "pmid" and "doi". The PMC ID Converter knows only articles in PMC.
+
+
 # id_exists() provider functions -----------------------------------------------
 
 
 #' NCBI: check whether a PMID exists
 #'
 #' @param x A single, normalized PMID string.
-#' @param ... Passed to NCBI E-utilities.
+#' @param ... Passed to `.exists_pmid_ncbi_batch()`.
 #' @param quiet Logical.
 #'
 #' @return A single logical value.
@@ -15,46 +26,18 @@
     ...,
     quiet = FALSE
 ) {
-  .scholidonline_check_scalar_chr(x = x)
-  
-  js <- .scholidonline_esummary_pubmed(
-    id = x,
+  .exists_pmid_ncbi_batch(
+    x = x,
     ...,
     quiet = quiet
-  )
-  
-  if (is.null(js) || is.null(js$result)) {
-    return(NA)
-  }
-  
-  rec <- js$result[[x]]
-  
-  if (is.null(rec)) {
-    if (!is.null(js$result$uids) &&
-        !x %in% unlist(js$result$uids, use.names = FALSE)) {
-      return(FALSE)
-    }
-    return(NA)
-  }
-  
-  if (!is.null(rec$error)) {
-    return(FALSE)
-  }
-  
-  uid <- rec$uid %||% NA_character_
-  
-  if (is.character(uid) && length(uid) == 1L && identical(uid, x)) {
-    return(TRUE)
-  }
-  
-  FALSE
+  )[[1L]]
 }
 
 
 #' NCBI: check whether a PMCID exists
 #'
 #' @param x A single, normalized PMCID string.
-#' @param ... Passed to PMC ID Converter.
+#' @param ... Passed to `.exists_pmcid_ncbi_batch()`.
 #' @param quiet Logical.
 #'
 #' @return A single logical value.
@@ -65,29 +48,11 @@
     ...,
     quiet = FALSE
 ) {
-  .scholidonline_check_scalar_chr(x = x)
-  
-  js <- .scholidonline_pmc_idconv(
-    ids = x,
+  .exists_pmcid_ncbi_batch(
+    x = x,
     ...,
     quiet = quiet
-  )
-  
-  if (is.null(js) || is.null(js$records) || length(js$records) < 1L) {
-    return(NA)
-  }
-  
-  rec <- js$records[[1L]]
-  
-  if (!is.null(rec$status) && identical(rec$status, "error")) {
-    return(FALSE)
-  }
-  
-  if (!is.null(rec$pmcid) && nzchar(rec$pmcid)) {
-    return(TRUE)
-  }
-  
-  FALSE
+  )[[1L]]
 }
 
 
@@ -108,7 +73,7 @@
   if (!is.character(x)) {
     stop("`x` must be a character vector.", call. = FALSE)
   }
-  
+
   if (length(x) > .scholidonline_max_ids$ncbi) {
     return(
       .scholidonline_in_chunks(
@@ -120,64 +85,64 @@
       )
     )
   }
-  
+
   out <- rep(NA, length(x))
-  
+
   valid <- !is.na(x) & nzchar(x)
-  
+
   if (!any(valid)) {
     return(out)
   }
-  
+
   x_valid <- x[valid]
-  
+
   js <- .scholidonline_esummary_pubmed(
     id = paste(x_valid, collapse = ","),
     ...,
     quiet = quiet
   )
-  
+
   if (is.null(js) || is.null(js$result)) {
     return(out)
   }
-  
+
   uids <- character()
-  
+
   if (!is.null(js$result$uids)) {
     uids <- unlist(
       js$result$uids,
       use.names = FALSE
     )
   }
-  
+
   out_valid <- rep(NA, length(x_valid))
-  
+
   for (i in seq_along(x_valid)) {
     xi <- x_valid[[i]]
     rec <- js$result[[xi]]
-    
+
     if (is.null(rec)) {
       if (length(uids) > 0L && !xi %in% uids) {
         out_valid[[i]] <- FALSE
       }
-      
+
       next
     }
-    
-    if (!is.null(rec$error)) {
+
+    if (!is.null(rec[["error"]])) {
       out_valid[[i]] <- FALSE
       next
     }
-    
-    uid <- rec$uid %||% NA_character_
-    
+
+    uid <- rec[["uid"]] %||% NA_character_
+
     out_valid[[i]] <- is.character(uid) &&
       length(uid) == 1L &&
       identical(uid, xi)
   }
-  
+
   out[valid] <- out_valid
-  
+
   out
 }
 
@@ -199,7 +164,7 @@
   if (!is.character(x)) {
     stop("`x` must be a character vector.", call. = FALSE)
   }
-  
+
   if (length(x) > .scholidonline_max_ids$ncbi) {
     return(
       .scholidonline_in_chunks(
@@ -211,72 +176,49 @@
       )
     )
   }
-  
+
   out <- rep(NA, length(x))
-  
+
   valid <- !is.na(x) & nzchar(x)
-  
+
   if (!any(valid)) {
     return(out)
   }
-  
+
   x_valid <- x[valid]
-  
+
   js <- .scholidonline_pmc_idconv(
     ids = paste(x_valid, collapse = ","),
     ...,
     quiet = quiet
   )
-  
+
   if (is.null(js) || is.null(js$records) || length(js$records) < 1L) {
     return(out)
   }
-  
-  records <- js$records
-  
-  rec_key <- vapply(
+
+  records <- .ncbi_idconv_match(
+    x = x_valid,
+    records = js$records,
+    from = "pmcid"
+  )
+
+  out[valid] <- vapply(
     records,
     function(rec) {
-      if (!is.null(rec$requested_id) && nzchar(rec$requested_id)) {
-        return(rec$requested_id)
+      if (is.null(rec)) {
+        return(NA)
       }
-      
-      if (!is.null(rec$pmcid) && nzchar(rec$pmcid)) {
-        return(rec$pmcid)
+
+      if (identical(rec[["status"]], "error")) {
+        return(FALSE)
       }
-      
-      NA_character_
+
+      !is.na(.ncbi_idconv_value(rec = rec, type = "pmcid"))
     },
-    character(1)
+    logical(1)
   )
-  
-  out_valid <- rep(NA, length(x_valid))
-  
-  for (i in seq_along(x_valid)) {
-    xi <- x_valid[[i]]
-    hit <- match(xi, rec_key)
-    
-    if (is.na(hit)) {
-      next
-    }
-    
-    rec <- records[[hit]]
-    
-    if (!is.null(rec$status) && identical(rec$status, "error")) {
-      out_valid[[i]] <- FALSE
-      next
-    }
-    
-    if (!is.null(rec$pmcid) && nzchar(rec$pmcid)) {
-      out_valid[[i]] <- TRUE
-      next
-    }
-    
-    out_valid[[i]] <- FALSE
-  }
-  
-  out[valid] <- out_valid
-  
+
   out
 }
 
@@ -286,12 +228,8 @@
 
 #' NCBI: return identifiers linked to a PMID
 #'
-#' @description
-#' Provider adapter retrieving identifiers linked to a PMID using the
-#' NCBI ID Converter API.
-#'
 #' @param x A single, normalized PMID string.
-#' @param ... Unused.
+#' @param ... Passed to `.links_pmid_ncbi_batch()`.
 #' @param quiet Logical; if `TRUE`, suppress provider warnings/messages.
 #'
 #' @return A data.frame with columns `linked_type`, `linked_value`, `provider`.
@@ -302,69 +240,20 @@
     ...,
     quiet = FALSE
 ) {
-  .scholidonline_check_scalar_chr(x = x)
-  
-  json <- .scholidonline_pmc_idconv(
-    ids = x,
+  out <- .links_pmid_ncbi_batch(
+    x = x,
+    ...,
     quiet = quiet
   )
 
-  if (is.null(json)) {
-    return(data.frame())
-  }
-  
-  records <- json$records
-  
-  if (is.null(records) || length(records) == 0L) {
-    return(data.frame())
-  }
-  
-  rec <- records[[1]]
-  rows <- list()
-  
-  if (!is.null(rec$pmid)) {
-    rows[[length(rows) + 1L]] <- data.frame(
-      linked_type = "pmid",
-      linked_value = as.character(rec$pmid),
-      provider = "ncbi",
-      stringsAsFactors = FALSE
-    )
-  }
-  
-  if (!is.null(rec$pmcid)) {
-    rows[[length(rows) + 1L]] <- data.frame(
-      linked_type = "pmcid",
-      linked_value = as.character(rec$pmcid),
-      provider = "ncbi",
-      stringsAsFactors = FALSE
-    )
-  }
-  
-  if (!is.null(rec$doi)) {
-    rows[[length(rows) + 1L]] <- data.frame(
-      linked_type = "doi",
-      linked_value = as.character(rec$doi),
-      provider = "ncbi",
-      stringsAsFactors = FALSE
-    )
-  }
-  
-  if (length(rows) == 0L) {
-    return(data.frame())
-  }
-  
-  do.call(rbind, rows)
+  out[setdiff(names(out), "query_id")]
 }
 
 
 #' NCBI: return identifiers linked to a PMCID
 #'
-#' @description
-#' Provider adapter retrieving identifiers linked to a PMCID using the
-#' NCBI ID Converter API.
-#'
 #' @param x A single, normalized PMCID string.
-#' @param ... Unused.
+#' @param ... Passed to `.links_pmcid_ncbi_batch()`.
 #' @param quiet Logical; if `TRUE`, suppress provider warnings/messages.
 #'
 #' @return A data.frame with columns `linked_type`, `linked_value`, `provider`.
@@ -375,196 +264,21 @@
     ...,
     quiet = FALSE
 ) {
-  .scholidonline_check_scalar_chr(x = x)
-  
-  json <- .scholidonline_pmc_idconv(
-    ids = x,
-    quiet = quiet
-  )
-
-  if (is.null(json)) {
-    return(data.frame())
-  }
-  
-  records <- json$records
-  
-  if (is.null(records) || length(records) == 0L) {
-    return(data.frame())
-  }
-  
-  rec <- records[[1]]
-  rows <- list()
-  
-  if (!is.null(rec$pmid)) {
-    rows[[length(rows) + 1L]] <- data.frame(
-      linked_type = "pmid",
-      linked_value = as.character(rec$pmid),
-      provider = "ncbi",
-      stringsAsFactors = FALSE
-    )
-  }
-  
-  if (!is.null(rec$pmcid)) {
-    rows[[length(rows) + 1L]] <- data.frame(
-      linked_type = "pmcid",
-      linked_value = as.character(rec$pmcid),
-      provider = "ncbi",
-      stringsAsFactors = FALSE
-    )
-  }
-  
-  if (!is.null(rec$doi)) {
-    rows[[length(rows) + 1L]] <- data.frame(
-      linked_type = "doi",
-      linked_value = as.character(rec$doi),
-      provider = "ncbi",
-      stringsAsFactors = FALSE
-    )
-  }
-  
-  if (length(rows) == 0L) {
-    return(data.frame())
-  }
-  
-  do.call(rbind, rows)
-}
-
-
-#' NCBI: return linked identifiers in batch requests
-#'
-#' @description
-#' Provider adapter retrieving identifiers linked to PMIDs or PMCIDs with the
-#' NCBI ID Converter API, one request per chunk of
-#' `.scholidonline_max_ids$ncbi` identifiers.
-#'
-#' @param x A character vector of normalized PMID or PMCID strings.
-#' @param ... Unused.
-#' @param quiet Logical; if `TRUE`, suppress provider warnings/messages.
-#'
-#' @return A data.frame with columns `query_id`, `linked_type`,
-#'   `linked_value`, and `provider`.
-#'
-#' @noRd
-.links_ncbi_idconv_batch <- function(
-    x,
-    query_type,
+  out <- .links_pmcid_ncbi_batch(
+    x = x,
     ...,
-    quiet = FALSE
-) {
-  rlang::check_dots_empty()
-  
-  if (
-    !is.character(query_type) ||
-    length(query_type) != 1L ||
-    is.na(query_type) ||
-    !query_type %in% c("pmid", "pmcid")
-  ) {
-    stop(
-      "`query_type` must be either \"pmid\" or \"pmcid\".",
-      call. = FALSE
-    )
-  }
-  
-  if (!is.character(x)) {
-    stop("`x` must be a character vector.", call. = FALSE)
-  }
-  
-  if (length(x) > .scholidonline_max_ids$ncbi) {
-    return(
-      .scholidonline_in_chunks(
-        x = x,
-        size = .scholidonline_max_ids$ncbi,
-        fun = .links_ncbi_idconv_batch,
-        query_type = query_type,
-        ...,
-        quiet = quiet
-      )
-    )
-  }
-  
-  valid <- !is.na(x) & nzchar(x)
-  
-  if (!any(valid)) {
-    return(data.frame())
-  }
-  
-  x_valid <- x[valid]
-  
-  json <- .scholidonline_pmc_idconv(
-    ids = paste(x_valid, collapse = ","),
     quiet = quiet
   )
 
-  if (is.null(json)) {
-    return(data.frame())
-  }
-  
-  records <- json$records
-  
-  if (is.null(records) || length(records) == 0L) {
-    return(data.frame())
-  }
-  
-  rows <- list()
-  
-  for (rec in records) {
-    if (!is.null(rec$status) && identical(rec$status, "error")) {
-      next
-    }
-    
-    query_id <- if (identical(query_type, "pmid")) {
-      rec$pmid %||% NA_character_
-    } else {
-      rec$pmcid %||% NA_character_
-    }
-    
-    if (is.na(query_id) || !nzchar(query_id)) {
-      next
-    }
-    
-    if (!is.null(rec$pmid)) {
-      rows[[length(rows) + 1L]] <- data.frame(
-        query_id = query_id,
-        linked_type = "pmid",
-        linked_value = as.character(rec$pmid),
-        provider = "ncbi",
-        stringsAsFactors = FALSE
-      )
-    }
-    
-    if (!is.null(rec$pmcid)) {
-      rows[[length(rows) + 1L]] <- data.frame(
-        query_id = query_id,
-        linked_type = "pmcid",
-        linked_value = as.character(rec$pmcid),
-        provider = "ncbi",
-        stringsAsFactors = FALSE
-      )
-    }
-    
-    if (!is.null(rec$doi)) {
-      rows[[length(rows) + 1L]] <- data.frame(
-        query_id = query_id,
-        linked_type = "doi",
-        linked_value = as.character(rec$doi),
-        provider = "ncbi",
-        stringsAsFactors = FALSE
-      )
-    }
-  }
-  
-  if (length(rows) == 0L) {
-    return(data.frame())
-  }
-  
-  do.call(
-    rbind,
-    rows
-  )
+  out[setdiff(names(out), "query_id")]
 }
 
 
 #' NCBI: return identifiers linked to PMIDs in batch requests
+#'
+#' @description
+#' Reads the PMCID and the DOI from the `articleids` of PubMed ESummary
+#' records, so that PMIDs of articles that are not in PMC get their DOI too.
 #'
 #' @param x A character vector of normalized PMID strings.
 #' @param ... Unused.
@@ -579,16 +293,67 @@
     ...,
     quiet = FALSE
 ) {
-  .links_ncbi_idconv_batch(
-    x = x,
-    query_type = "pmid",
-    ...,
+  rlang::check_dots_empty()
+
+  if (!is.character(x)) {
+    stop("`x` must be a character vector.", call. = FALSE)
+  }
+
+  if (length(x) > .scholidonline_max_ids$ncbi) {
+    return(
+      .scholidonline_in_chunks(
+        x = x,
+        size = .scholidonline_max_ids$ncbi,
+        fun = .links_pmid_ncbi_batch,
+        quiet = quiet
+      )
+    )
+  }
+
+  valid <- !is.na(x) & nzchar(x)
+
+  if (!any(valid)) {
+    return(data.frame())
+  }
+
+  x_valid <- x[valid]
+
+  js <- .scholidonline_esummary_pubmed(
+    id = paste(x_valid, collapse = ","),
     quiet = quiet
+  )
+
+  if (is.null(js) || is.null(js$result)) {
+    return(data.frame())
+  }
+
+  .ncbi_rbind(
+    lapply(
+      x_valid,
+      function(xi) {
+        rec <- js$result[[xi]]
+
+        if (is.null(rec) || !is.null(rec[["error"]])) {
+          return(NULL)
+        }
+
+        .links_ncbi_rows(
+          query_id = xi,
+          linked = c(
+            pmcid = .ncbi_articleid(ids = rec[["articleids"]], idtype = "pmc"),
+            doi = .ncbi_articleid(ids = rec[["articleids"]], idtype = "doi")
+          )
+        )
+      }
+    )
   )
 }
 
 
 #' NCBI: return identifiers linked to PMCIDs in batch requests
+#'
+#' @description
+#' Asks the PMC ID Converter for the PMID and the DOI of each PMCID.
 #'
 #' @param x A character vector of normalized PMCID strings.
 #' @param ... Unused.
@@ -603,11 +368,65 @@
     ...,
     quiet = FALSE
 ) {
-  .links_ncbi_idconv_batch(
-    x = x,
-    query_type = "pmcid",
-    ...,
+  rlang::check_dots_empty()
+
+  if (!is.character(x)) {
+    stop("`x` must be a character vector.", call. = FALSE)
+  }
+
+  if (length(x) > .scholidonline_max_ids$ncbi) {
+    return(
+      .scholidonline_in_chunks(
+        x = x,
+        size = .scholidonline_max_ids$ncbi,
+        fun = .links_pmcid_ncbi_batch,
+        quiet = quiet
+      )
+    )
+  }
+
+  valid <- !is.na(x) & nzchar(x)
+
+  if (!any(valid)) {
+    return(data.frame())
+  }
+
+  x_valid <- x[valid]
+
+  js <- .scholidonline_pmc_idconv(
+    ids = paste(x_valid, collapse = ","),
     quiet = quiet
+  )
+
+  if (is.null(js) || is.null(js$records) || length(js$records) < 1L) {
+    return(data.frame())
+  }
+
+  records <- .ncbi_idconv_match(
+    x = x_valid,
+    records = js$records,
+    from = "pmcid"
+  )
+
+  .ncbi_rbind(
+    lapply(
+      seq_along(x_valid),
+      function(i) {
+        rec <- records[[i]]
+
+        if (is.null(rec) || identical(rec[["status"]], "error")) {
+          return(NULL)
+        }
+
+        .links_ncbi_rows(
+          query_id = x_valid[[i]],
+          linked = c(
+            pmid = .ncbi_idconv_value(rec = rec, type = "pmid"),
+            doi = .ncbi_idconv_value(rec = rec, type = "doi")
+          )
+        )
+      }
+    )
   )
 }
 
@@ -617,12 +436,8 @@
 
 #' NCBI: retrieve metadata for a PMID
 #'
-#' @description
-#' Provider implementation for retrieving metadata for a PMID using the
-#' NCBI E-utilities (esummary) API.
-#'
 #' @param x A single, normalized PMID string.
-#' @param ... Unused.
+#' @param ... Passed to `.meta_pmid_ncbi_batch()`.
 #' @param quiet Logical; if `TRUE`, suppress provider warnings/messages where
 #'   possible.
 #'
@@ -634,52 +449,38 @@
     ...,
     quiet = FALSE
 ) {
-  .scholidonline_check_scalar_chr(x = x)
-  
-  obj <- .scholidonline_http_json(
-    url = .scholidonline_url(
-      base = .scholidonline_endpoint$ncbi_esummary,
-      query = list(db = "pubmed", id = x, retmode = "json")
-    ),
-    service = "ncbi",
-    quiet = quiet,
-    simplifyVector = TRUE
+  out <- .meta_pmid_ncbi_batch(
+    x = x,
+    ...,
+    quiet = quiet
   )
 
-  if (is.null(obj)) {
-    return(data.frame())
-  }
-  
-  rec <- obj$result[[x]]
-  
-  if (is.null(rec)) {
-    return(data.frame())
-  }
-  
-  data.frame(
-    title = rec$title %||% NA_character_,
-    year = if (!is.null(rec$pubdate)) {
-      as.integer(substr(rec$pubdate, 1, 4))
-    } else {
-      NA_integer_
-    },
-    container = rec$source %||% NA_character_,
-    doi = if (!is.null(rec$elocationid) &&
-              grepl("^10\\.", rec$elocationid)) {
-      rec$elocationid
-    } else {
-      NA_character_
-    },
-    pmid = x,
-    pmcid = NA_character_,
-    url = paste0(
-      "https://pubmed.ncbi.nlm.nih.gov/",
-      x,
-      "/"
-    ),
-    provider = "ncbi",
-    stringsAsFactors = FALSE
+  out[setdiff(names(out), "pmid_key")]
+}
+
+
+#' NCBI: retrieve metadata for a PMCID
+#'
+#' @param x A single, normalized PMCID string.
+#' @param ... Passed to `.meta_pmcid_ncbi_batch()`.
+#' @param quiet Logical; if `TRUE`, suppress provider warnings/messages where
+#'   possible.
+#'
+#' @return A data.frame containing metadata for the PMCID.
+#'
+#' @noRd
+.meta_pmcid_ncbi <- function(
+    x,
+    ...,
+    quiet = FALSE
+) {
+  out <- .meta_pmcid_ncbi_batch(
+    x = x,
+    ...,
+    quiet = quiet
   )
+
+  out[setdiff(names(out), "pmcid_key")]
 }
 
 
@@ -704,169 +505,61 @@
     quiet = FALSE
 ) {
   rlang::check_dots_empty()
-  
+
   if (!is.character(x)) {
     stop("`x` must be a character vector.", call. = FALSE)
   }
-  
+
   if (length(x) > .scholidonline_max_ids$ncbi) {
     return(
       .scholidonline_in_chunks(
         x = x,
         size = .scholidonline_max_ids$ncbi,
         fun = .meta_pmid_ncbi_batch,
-        ...,
         quiet = quiet
       )
     )
   }
-  
+
   valid <- !is.na(x) & nzchar(x)
-  
+
   if (!any(valid)) {
     return(data.frame())
   }
-  
+
   x_valid <- x[valid]
-  
-  obj <- .scholidonline_http_json(
-    url = .scholidonline_url(
-      base = .scholidonline_endpoint$ncbi_esummary,
-      query = list(
-        db = "pubmed",
-        id = paste(x_valid, collapse = ","),
-        retmode = "json"
-      )
-    ),
-    service = "ncbi",
-    quiet = quiet,
-    simplifyVector = TRUE
+
+  obj <- .scholidonline_esummary_pubmed(
+    id = paste(x_valid, collapse = ","),
+    quiet = quiet
   )
 
-  if (is.null(obj)) {
+  if (is.null(obj) || is.null(obj$result)) {
     return(data.frame())
   }
-  
-  if (is.null(obj$result)) {
-    return(data.frame())
-  }
-  
-  rows <- lapply(
-    x_valid,
-    function(xi) {
-      rec <- obj$result[[xi]]
-      
-      if (is.null(rec) || !is.null(rec$error)) {
-        return(data.frame())
+
+  .ncbi_rbind(
+    lapply(
+      x_valid,
+      function(xi) {
+        rec <- obj$result[[xi]]
+
+        if (is.null(rec) || !is.null(rec[["error"]])) {
+          return(NULL)
+        }
+
+        data.frame(
+          pmid_key = xi,
+          .meta_ncbi_row(
+            rec = rec,
+            pmid = xi,
+            pmcid = .ncbi_articleid(ids = rec[["articleids"]], idtype = "pmc"),
+            url = paste0("https://pubmed.ncbi.nlm.nih.gov/", xi, "/")
+          ),
+          stringsAsFactors = FALSE
+        )
       }
-      
-      data.frame(
-        pmid_key = xi,
-        title = rec$title %||% NA_character_,
-        year = if (!is.null(rec$pubdate)) {
-          as.integer(substr(rec$pubdate, 1, 4))
-        } else {
-          NA_integer_
-        },
-        container = rec$source %||% NA_character_,
-        doi = if (!is.null(rec$elocationid) &&
-                  grepl("^10\\.", rec$elocationid)) {
-          rec$elocationid
-        } else {
-          NA_character_
-        },
-        pmid = xi,
-        pmcid = NA_character_,
-        url = paste0(
-          "https://pubmed.ncbi.nlm.nih.gov/",
-          xi,
-          "/"
-        ),
-        provider = "ncbi",
-        stringsAsFactors = FALSE
-      )
-    }
-  )
-  
-  rows <- rows[vapply(rows, nrow, integer(1)) > 0L]
-  
-  if (length(rows) < 1L) {
-    return(data.frame())
-  }
-  
-  do.call(
-    rbind,
-    rows
-  )
-}
-
-
-#' NCBI: retrieve metadata for a PMCID
-#'
-#' @description
-#' Provider implementation for retrieving metadata for a PMCID using the
-#' NCBI E-utilities (esummary) API.
-#'
-#' @param x A single, normalized PMCID string.
-#' @param ... Unused.
-#' @param quiet Logical; if `TRUE`, suppress provider warnings/messages where
-#'   possible.
-#'
-#' @return A data.frame containing metadata for the PMCID.
-#'
-#' @noRd
-.meta_pmcid_ncbi <- function(
-    x,
-    ...,
-    quiet = FALSE
-) {
-  .scholidonline_check_scalar_chr(x = x)
-  
-  key <- gsub("^PMC", "", x)
-  
-  obj <- .scholidonline_http_json(
-    url = .scholidonline_url(
-      base = .scholidonline_endpoint$ncbi_esummary,
-      query = list(db = "pmc", id = key, retmode = "json")
-    ),
-    service = "ncbi",
-    quiet = quiet,
-    simplifyVector = TRUE
-  )
-
-  if (is.null(obj)) {
-    return(data.frame())
-  }
-  
-  rec <- obj$result[[key]]
-  
-  if (is.null(rec)) {
-    return(data.frame())
-  }
-  
-  data.frame(
-    title = rec$title %||% NA_character_,
-    year = if (!is.null(rec$pubdate)) {
-      as.integer(substr(rec$pubdate, 1, 4))
-    } else {
-      NA_integer_
-    },
-    container = rec$source %||% NA_character_,
-    doi = if (!is.null(rec$elocationid) &&
-              grepl("^10\\.", rec$elocationid)) {
-      rec$elocationid
-    } else {
-      NA_character_
-    },
-    pmid = rec$pmid %||% NA_character_,
-    pmcid = x,
-    url = paste0(
-      "https://www.ncbi.nlm.nih.gov/pmc/articles/",
-      x,
-      "/"
-    ),
-    provider = "ncbi",
-    stringsAsFactors = FALSE
+    )
   )
 }
 
@@ -892,44 +585,35 @@
     quiet = FALSE
 ) {
   rlang::check_dots_empty()
-  
+
   if (!is.character(x)) {
     stop("`x` must be a character vector.", call. = FALSE)
   }
-  
+
   if (length(x) > .scholidonline_max_ids$ncbi) {
     return(
       .scholidonline_in_chunks(
         x = x,
         size = .scholidonline_max_ids$ncbi,
         fun = .meta_pmcid_ncbi_batch,
-        ...,
         quiet = quiet
       )
     )
   }
-  
+
   valid <- !is.na(x) & nzchar(x)
-  
+
   if (!any(valid)) {
     return(data.frame())
   }
-  
+
   x_valid <- x[valid]
   keys <- gsub("^PMC", "", x_valid)
-  
-  obj <- .scholidonline_http_json(
-    url = .scholidonline_url(
-      base = .scholidonline_endpoint$ncbi_esummary,
-      query = list(
-        db = "pmc",
-        id = paste(keys, collapse = ","),
-        retmode = "json"
-      )
-    ),
-    service = "ncbi",
-    quiet = quiet,
-    simplifyVector = TRUE
+
+  obj <- .scholidonline_esummary_entrez(
+    db = "pmc",
+    id = paste(keys, collapse = ","),
+    quiet = quiet
   )
 
   if (is.null(obj)) {
@@ -942,80 +626,52 @@
     }
     return(data.frame())
   }
-  
-  rows <- lapply(
-    seq_along(x_valid),
-    function(i) {
-      xi <- x_valid[[i]]
-      key <- keys[[i]]
-      rec <- obj$result[[key]]
-      
-      if (is.null(rec)) {
-        return(data.frame())
+
+  .ncbi_rbind(
+    lapply(
+      seq_along(x_valid),
+      function(i) {
+        rec <- obj$result[[keys[[i]]]]
+
+        if (is.null(rec) || !is.null(rec[["error"]])) {
+          return(NULL)
+        }
+
+        if (
+          !.ncbi_has_text(rec[["title"]]) &&
+          !.ncbi_has_text(rec[["source"]]) &&
+          !.ncbi_has_text(rec[["pubdate"]])
+        ) {
+          return(NULL)
+        }
+
+        data.frame(
+          pmcid_key = x_valid[[i]],
+          .meta_ncbi_row(
+            rec = rec,
+            pmid = .ncbi_articleid(ids = rec[["articleids"]], idtype = "pmid"),
+            pmcid = x_valid[[i]],
+            url = paste0(
+              "https://www.ncbi.nlm.nih.gov/pmc/articles/",
+              x_valid[[i]],
+              "/"
+            )
+          ),
+          stringsAsFactors = FALSE
+        )
       }
-      
-      if (!is.null(rec$error)) {
-        return(data.frame())
-      }
-      
-      if (
-        (is.null(rec$title) || is.na(rec$title) || !nzchar(rec$title)) &&
-        (is.null(rec$source) || is.na(rec$source) || !nzchar(rec$source)) &&
-        (is.null(rec$pubdate) || is.na(rec$pubdate) || !nzchar(rec$pubdate))
-      ) {
-        return(data.frame())
-      }
-      
-      data.frame(
-        pmcid_key = xi,
-        title = rec$title %||% NA_character_,
-        year = if (!is.null(rec$pubdate)) {
-          as.integer(substr(rec$pubdate, 1, 4))
-        } else {
-          NA_integer_
-        },
-        container = rec$source %||% NA_character_,
-        doi = if (!is.null(rec$elocationid) &&
-                  grepl("^10\\.", rec$elocationid)) {
-          rec$elocationid
-        } else {
-          NA_character_
-        },
-        pmid = rec$pmid %||% NA_character_,
-        pmcid = xi,
-        url = paste0(
-          "https://www.ncbi.nlm.nih.gov/pmc/articles/",
-          xi,
-          "/"
-        ),
-        provider = "ncbi",
-        stringsAsFactors = FALSE
-      )
-    }
-  )
-  
-  rows <- rows[vapply(rows, nrow, integer(1)) > 0L]
-  
-  if (length(rows) < 1L) {
-    return(data.frame())
-  }
-  
-  do.call(
-    rbind,
-    rows
+    )
   )
 }
 
 
 # id_convert() provider functions ----------------------------------------------
 
-## Level 3 functions (functions called by level 2 functions) --------------------
-
 
 #' NCBI: PMID -> DOI
 #'
 #' @param x A single PMID string.
-#' @param ... Passed to NCBI E-utilities (e.g. `api_key`, `tool`, `email`).
+#' @param ... Passed to `.convert_pmid_to_doi_ncbi_batch()`.
 #' @param quiet Logical.
 #'
 #' @return A single DOI string or `NA_character_`.
@@ -1026,27 +682,121 @@
     ...,
     quiet = FALSE
 ) {
-  .scholidonline_check_scalar_chr(x = x)
-  
-  js <- .scholidonline_esummary_pubmed(
-    id = x,
+  .convert_pmid_to_doi_ncbi_batch(
+    x = x,
     ...,
     quiet = quiet
-  )
+  )[[1L]]
+}
 
-  if (is.null(js)) {
-    return(NA_character_)
-  }
-  
-  rec <- js$result[[x]]
-  
-  if (is.null(rec) || is.null(rec$articleids)) {
-    return(NA_character_)
-  }
-  
-  .convert_ncbi_articleids_to_doi(
-    ids = rec$articleids
-  )
+
+#' NCBI: DOI -> PMID
+#'
+#' @param x A single DOI string.
+#' @param ... Passed to `.convert_doi_to_pmid_ncbi_batch()`.
+#' @param quiet Logical.
+#'
+#' @return A single PMID string or `NA_character_`.
+#'
+#' @noRd
+.convert_doi_to_pmid_ncbi <- function(
+    x,
+    ...,
+    quiet = FALSE
+) {
+  .convert_doi_to_pmid_ncbi_batch(
+    x = x,
+    ...,
+    quiet = quiet
+  )[[1L]]
+}
+
+
+#' NCBI: PMCID -> PMID
+#'
+#' @param x A single PMCID string.
+#' @param ... Passed to `.convert_pmcid_to_pmid_ncbi_batch()`.
+#' @param quiet Logical.
+#'
+#' @return A single PMID string or `NA_character_`.
+#'
+#' @noRd
+.convert_pmcid_to_pmid_ncbi <- function(
+    x,
+    ...,
+    quiet = FALSE
+) {
+  .convert_pmcid_to_pmid_ncbi_batch(
+    x = x,
+    ...,
+    quiet = quiet
+  )[[1L]]
+}
+
+
+#' NCBI: PMCID -> DOI
+#'
+#' @param x A single PMCID string.
+#' @param ... Passed to `.convert_pmcid_to_doi_ncbi_batch()`.
+#' @param quiet Logical.
+#'
+#' @return A single DOI string or `NA_character_`.
+#'
+#' @noRd
+.convert_pmcid_to_doi_ncbi <- function(
+    x,
+    ...,
+    quiet = FALSE
+) {
+  .convert_pmcid_to_doi_ncbi_batch(
+    x = x,
+    ...,
+    quiet = quiet
+  )[[1L]]
+}
+
+
+#' NCBI: PMID -> PMCID
+#'
+#' @param x A single PMID string.
+#' @param ... Passed to `.convert_pmid_to_pmcid_ncbi_batch()`.
+#' @param quiet Logical.
+#'
+#' @return A single PMCID string or `NA_character_`.
+#'
+#' @noRd
+.convert_pmid_to_pmcid_ncbi <- function(
+    x,
+    ...,
+    quiet = FALSE
+) {
+  .convert_pmid_to_pmcid_ncbi_batch(
+    x = x,
+    ...,
+    quiet = quiet
+  )[[1L]]
+}
+
+
+#' NCBI: DOI -> PMCID
+#'
+#' @param x A single DOI string.
+#' @param ... Passed to `.convert_doi_to_pmcid_ncbi_batch()`.
+#' @param quiet Logical.
+#'
+#' @return A single PMCID string or `NA_character_`.
+#'
+#' @noRd
+.convert_doi_to_pmcid_ncbi <- function(
+    x,
+    ...,
+    quiet = FALSE
+) {
+  .convert_doi_to_pmcid_ncbi_batch(
+    x = x,
+    ...,
+    quiet = quiet
+  )[[1L]]
 }
 
 
@@ -1067,7 +817,7 @@
   if (!is.character(x)) {
     stop("`x` must be a character vector.", call. = FALSE)
   }
-  
+
   if (length(x) > .scholidonline_max_ids$ncbi) {
     return(
       .scholidonline_in_chunks(
@@ -1079,84 +829,45 @@
       )
     )
   }
-  
+
   out <- rep(NA_character_, length(x))
-  
+
   valid <- !is.na(x) & nzchar(x)
-  
+
   if (!any(valid)) {
     return(out)
   }
-  
+
   x_valid <- x[valid]
-  
+
   js <- .scholidonline_esummary_pubmed(
     id = paste(x_valid, collapse = ","),
     ...,
     quiet = quiet
   )
-  
+
   if (is.null(js) || is.null(js$result)) {
     return(out)
   }
-  
+
   out_valid <- rep(NA_character_, length(x_valid))
-  
+
   for (i in seq_along(x_valid)) {
-    xi <- x_valid[[i]]
-    rec <- js$result[[xi]]
-    
-    if (is.null(rec) || !is.null(rec$error)) {
+    rec <- js$result[[x_valid[[i]]]]
+
+    if (is.null(rec) || !is.null(rec[["error"]])) {
       next
     }
-    
-    out_valid[[i]] <- .convert_ncbi_articleids_to_doi(
-      ids = rec$articleids
+
+    out_valid[[i]] <- .ncbi_articleid(
+      ids = rec[["articleids"]],
+      idtype = "doi"
     )
   }
-  
+
   out[valid] <- out_valid
-  
+
   out
-}
-
-
-#' NCBI: DOI -> PMID
-#'
-#' @param x A single DOI string.
-#' @param ... Passed to NCBI E-utilities (e.g. `api_key`, `tool`, `email`).
-#' @param quiet Logical.
-#'
-#' @return A single PMID string or `NA_character_`.
-#'
-#' @noRd
-.convert_doi_to_pmid_ncbi <- function(
-    x,
-    ...,
-    quiet = FALSE
-) {
-  .scholidonline_check_scalar_chr(x = x)
-  
-  term <- paste0("\"", x, "\"[DOI]")
-  
-  js <- .scholidonline_esearch_entrez(
-    db = "pubmed",
-    term = term,
-    ...,
-    quiet = quiet
-  )
-
-  if (is.null(js)) {
-    return(NA_character_)
-  }
-  
-  ids <- js$esearchresult$idlist
-  
-  if (is.null(ids) || length(ids) < 1L) {
-    return(NA_character_)
-  }
-  
-  as.character(ids[[1]])
 }
 
 
@@ -1177,7 +888,7 @@
   if (!is.character(x)) {
     stop("`x` must be a character vector.", call. = FALSE)
   }
-  
+
   if (length(x) > .scholidonline_max_ids$ncbi_doi_search) {
     return(
       .scholidonline_in_chunks(
@@ -1189,24 +900,24 @@
       )
     )
   }
-  
+
   out <- rep(NA_character_, length(x))
-  
+
   valid <- !is.na(x) & nzchar(x)
-  
+
   if (!any(valid)) {
     return(out)
   }
-  
+
   x_valid <- x[valid]
   query_key <- tolower(x_valid)
-  
+
   terms <- paste0(
     "\"",
     x_valid,
     "\"[DOI]"
   )
-  
+
   search <- .scholidonline_esearch_entrez(
     db = "pubmed",
     term = paste(terms, collapse = " OR "),
@@ -1218,222 +929,46 @@
   if (is.null(search)) {
     return(out)
   }
-  
+
   pmids <- search$esearchresult$idlist
-  
+
   if (is.null(pmids) || length(pmids) < 1L) {
     return(out)
   }
-  
+
   pmids <- as.character(pmids)
-  
+
   js <- .scholidonline_esummary_pubmed(
     id = paste(pmids, collapse = ","),
     ...,
     quiet = quiet
   )
-  
+
   if (is.null(js) || is.null(js$result)) {
     return(out)
   }
-  
+
   returned_doi <- rep(NA_character_, length(pmids))
-  
+
   for (i in seq_along(pmids)) {
     rec <- js$result[[pmids[[i]]]]
-    
-    if (is.null(rec) || !is.null(rec$error)) {
+
+    if (is.null(rec) || !is.null(rec[["error"]])) {
       next
     }
-    
+
     returned_doi[[i]] <- tolower(
-      .convert_ncbi_articleids_to_doi(
-        ids = rec$articleids
+      .ncbi_articleid(
+        ids = rec[["articleids"]],
+        idtype = "doi"
       )
     )
   }
-  
-  out_valid <- rep(NA_character_, length(x_valid))
-  
-  for (i in seq_along(x_valid)) {
-    hit <- match(query_key[[i]], returned_doi)
-    
-    if (!is.na(hit)) {
-      out_valid[[i]] <- pmids[[hit]]
-    }
-  }
-  
-  out[valid] <- out_valid
-  
+
+  hit <- match(query_key, returned_doi)
+  out[valid] <- pmids[hit]
+
   out
-}
-
-
-#' NCBI: PMCID -> PMID
-#'
-#' @param x A single PMCID string.
-#' @param ... Passed to PMC ID Converter (e.g. `tool`, `email`).
-#' @param quiet Logical.
-#'
-#' @return A single PMID string or `NA_character_`.
-#'
-#' @noRd
-.convert_pmcid_to_pmid_ncbi <- function(
-    x,
-    ...,
-    quiet = FALSE
-) {
-  .scholidonline_check_scalar_chr(x = x)
-  
-  js <- .scholidonline_pmc_idconv(
-    ids = x,
-    ...,
-    quiet = quiet
-  )
-
-  if (is.null(js)) {
-    return(NA_character_)
-  }
-  
-  recs <- js$records
-  
-  if (is.null(recs) || length(recs) < 1L) {
-    return(NA_character_)
-  }
-  
-  val <- recs[[1]]$pmid
-  
-  if (is.null(val) || is.na(val) || !nzchar(val)) {
-    return(NA_character_)
-  }
-  
-  as.character(val)
-}
-
-
-#' NCBI: PMCID -> DOI
-#'
-#' @param x A single PMCID string.
-#' @param ... Passed to PMC ID Converter (e.g. `tool`, `email`).
-#' @param quiet Logical.
-#'
-#' @return A single DOI string or `NA_character_`.
-#'
-#' @noRd
-.convert_pmcid_to_doi_ncbi <- function(
-    x,
-    ...,
-    quiet = FALSE
-) {
-  .scholidonline_check_scalar_chr(x = x)
-  
-  js <- .scholidonline_pmc_idconv(
-    ids = x,
-    ...,
-    quiet = quiet
-  )
-
-  if (is.null(js)) {
-    return(NA_character_)
-  }
-  
-  recs <- js$records
-  
-  if (is.null(recs) || length(recs) < 1L) {
-    return(NA_character_)
-  }
-  
-  val <- recs[[1]]$doi
-  
-  if (is.null(val) || is.na(val) || !nzchar(val)) {
-    return(NA_character_)
-  }
-  
-  as.character(val)
-}
-
-
-#' NCBI: PMID -> PMCID
-#'
-#' @param x A single PMID string.
-#' @param ... Passed to PMC ID Converter (e.g. `tool`, `email`).
-#' @param quiet Logical.
-#'
-#' @return A single PMCID string or `NA_character_`.
-#'
-#' @noRd
-.convert_pmid_to_pmcid_ncbi <- function(
-    x,
-    ...,
-    quiet = FALSE
-) {
-  .scholidonline_check_scalar_chr(x = x)
-  
-  js <- .scholidonline_pmc_idconv(
-    ids = x,
-    ...,
-    quiet = quiet
-  )
-
-  if (is.null(js)) {
-    return(NA_character_)
-  }
-  
-  recs <- js$records
-  
-  if (is.null(recs) || length(recs) < 1L) {
-    return(NA_character_)
-  }
-  
-  val <- recs[[1]]$pmcid
-  
-  if (is.null(val) || is.na(val) || !nzchar(val)) {
-    return(NA_character_)
-  }
-  
-  as.character(val)
-}
-
-
-#' NCBI: DOI -> PMCID
-#'
-#' @param x A single DOI string.
-#' @param ... Passed to PMC ID Converter (e.g. `tool`, `email`).
-#' @param quiet Logical.
-#'
-#' @return A single PMCID string or `NA_character_`.
-#'
-#' @noRd
-.convert_doi_to_pmcid_ncbi <- function(
-    x,
-    ...,
-    quiet = FALSE
-) {
-  .scholidonline_check_scalar_chr(x = x)
-  
-  js <- .scholidonline_pmc_idconv(
-    ids = x,
-    ...,
-    quiet = quiet
-  )
-
-  if (is.null(js)) {
-    return(NA_character_)
-  }
-  
-  recs <- js$records
-  
-  if (is.null(recs) || length(recs) < 1L) {
-    return(NA_character_)
-  }
-  
-  val <- recs[[1]]$pmcid
-  
-  if (is.null(val) || is.na(val) || !nzchar(val)) {
-    return(NA_character_)
-  }
-  
-  as.character(val)
 }
 
 
@@ -1533,55 +1068,6 @@
 }
 
 
-## Level 4 functions (functions called by level 3 functions) --------------------
-
-
-#' NCBI PubMed ESummary: extract DOI from article IDs
-#'
-#' @param ids An `articleids` object from an NCBI PubMed ESummary record.
-#'
-#' @return A single DOI string, or `NA_character_`.
-#'
-#' @noRd
-.convert_ncbi_articleids_to_doi <- function(ids) {
-  if (is.null(ids)) {
-    return(NA_character_)
-  }
-  
-  if (is.data.frame(ids) && "idtype" %in% names(ids)) {
-    hit <- ids[ids$idtype == "doi", , drop = FALSE]
-    
-    if (nrow(hit) < 1L || !"value" %in% names(hit)) {
-      return(NA_character_)
-    }
-    
-    value <- hit$value[[1L]]
-    
-    if (is.null(value) || is.na(value) || !nzchar(value)) {
-      return(NA_character_)
-    }
-    
-    return(as.character(value))
-  }
-  
-  if (is.list(ids)) {
-    for (i in seq_along(ids)) {
-      if (isTRUE(ids[[i]]$idtype == "doi")) {
-        value <- ids[[i]]$value
-        
-        if (is.null(value) || is.na(value) || !nzchar(value)) {
-          return(NA_character_)
-        }
-        
-        return(as.character(value))
-      }
-    }
-  }
-  
-  NA_character_
-}
-
-
 #' NCBI ID Converter: batch convert identifiers
 #'
 #' @description
@@ -1606,7 +1092,7 @@
   if (!is.character(x)) {
     stop("`x` must be a character vector.", call. = FALSE)
   }
-  
+
   if (
     !is.character(from) ||
     length(from) != 1L ||
@@ -1618,7 +1104,7 @@
       call. = FALSE
     )
   }
-  
+
   if (
     !is.character(to) ||
     length(to) != 1L ||
@@ -1630,7 +1116,7 @@
       call. = FALSE
     )
   }
-  
+
   if (length(x) > .scholidonline_max_ids$ncbi) {
     return(
       .scholidonline_in_chunks(
@@ -1644,102 +1130,124 @@
       )
     )
   }
-  
+
   out <- rep(NA_character_, length(x))
-  
+
   valid <- !is.na(x) & nzchar(x)
-  
+
   if (!any(valid)) {
     return(out)
   }
-  
+
   x_valid <- x[valid]
-  
+
   js <- .scholidonline_pmc_idconv(
     ids = paste(x_valid, collapse = ","),
     ...,
     quiet = quiet
   )
-  
+
   if (is.null(js) || is.null(js$records) || length(js$records) < 1L) {
     return(out)
   }
-  
-  records <- js$records
-  source_key <- .convert_ncbi_idconv_source_key(
-    records = records,
+
+  records <- .ncbi_idconv_match(
+    x = x_valid,
+    records = js$records,
     from = from
   )
-  
-  out_valid <- rep(NA_character_, length(x_valid))
-  query_key <- .convert_ncbi_idconv_normalize_key(
-    x = x_valid,
-    type = from
+
+  out[valid] <- vapply(
+    records,
+    function(rec) {
+      if (is.null(rec) || identical(rec[["status"]], "error")) {
+        return(NA_character_)
+      }
+
+      .ncbi_idconv_value(rec = rec, type = to)
+    },
+    character(1)
   )
-  
-  for (i in seq_along(x_valid)) {
-    hit <- match(query_key[[i]], source_key)
-    
-    if (is.na(hit)) {
-      next
-    }
-    
-    rec <- records[[hit]]
-    
-    if (!is.null(rec$status) && identical(rec$status, "error")) {
-      next
-    }
-    
-    value <- .convert_ncbi_idconv_record_value(
-      rec = rec,
-      type = to
-    )
-    
-    if (!is.na(value) && nzchar(value)) {
-      out_valid[[i]] <- value
-    }
-  }
-  
-  out[valid] <- out_valid
-  
+
   out
 }
 
 
-## Level 5 functions (functions called by level 4 functions) --------------------
+# Helpers ----------------------------------------------------------------------
 
 
-#' NCBI ID Converter: extract source keys from records
+#' NCBI ESummary: get one identifier from a record's article IDs
 #'
-#' @param records A list of NCBI ID Converter records.
-#' @param from A single source identifier type string.
+#' @param ids The `articleids` of a PubMed or PMC ESummary record: a list of
+#'   `idtype`/`value` pairs, or a data frame with those columns.
+#' @param idtype A single article ID type, such as `"doi"`, `"pmc"` (PubMed
+#'   records) or `"pmid"` (PMC records).
 #'
-#' @return A character vector of source keys.
+#' @return A single string, or `NA_character_`.
 #'
 #' @noRd
-.convert_ncbi_idconv_source_key <- function(
-    records,
-    from
+.ncbi_articleid <- function(
+    ids,
+    idtype
 ) {
-  vapply(
-    records,
-    function(rec) {
-      value <- .convert_ncbi_idconv_record_value(
-        rec = rec,
-        type = from
-      )
-      
-      .convert_ncbi_idconv_normalize_key(
-        x = value,
-        type = from
-      )
-    },
-    character(1)
-  )
+  if (is.data.frame(ids)) {
+    ids <- split(ids, seq_len(nrow(ids)))
+  }
+
+  for (id in ids) {
+    if (!is.list(id) || !isTRUE(id[["idtype"]] == idtype)) {
+      next
+    }
+
+    value <- id[["value"]]
+
+    if (!.ncbi_has_text(value)) {
+      return(NA_character_)
+    }
+
+    return(as.character(value[[1L]]))
+  }
+
+  NA_character_
 }
 
 
-## Level 6 functions (functions called by level 5 functions) --------------------
+#' NCBI ID Converter: match records to the identifiers requested
+#'
+#' @description
+#' The ID Converter echoes each requested identifier in `requested-id`;
+#' records without it are matched by their `from` value. DOIs are matched
+#' case-insensitively.
+#'
+#' @param x A character vector of the identifiers requested.
+#' @param records The `records` of an ID Converter response.
+#' @param from The type of `x`: `"pmid"`, `"pmcid"` or `"doi"`.
+#'
+#' @return A list with the matching record, or `NULL`, for each element of
+#'   `x`.
+#'
+#' @noRd
+.ncbi_idconv_match <- function(
+    x,
+    records,
+    from
+) {
+  keys <- vapply(
+    records,
+    function(rec) {
+      key <- rec[["requested-id"]]
+
+      if (!.ncbi_has_text(key)) {
+        key <- .ncbi_idconv_value(rec = rec, type = from)
+      }
+
+      tolower(as.character(key[[1L]]))
+    },
+    character(1)
+  )
+
+  unname(records[match(tolower(x), keys)])
+}
 
 
 #' NCBI ID Converter: extract typed value from one record
@@ -1747,48 +1255,116 @@
 #' @param rec A single NCBI ID Converter record.
 #' @param type A single identifier type string.
 #'
-#' @return A single character value, or `NA_character_`.
+#' @return A single character value, or `NA_character_`. PMIDs, which the
+#'   service gives as numbers, come back as strings.
 #'
 #' @noRd
-.convert_ncbi_idconv_record_value <- function(
+.ncbi_idconv_value <- function(
     rec,
     type
 ) {
-  value <- switch(
-    type,
-    pmid = rec$pmid %||% NA_character_,
-    pmcid = rec$pmcid %||% NA_character_,
-    doi = rec$doi %||% NA_character_,
-    NA_character_
-  )
-  
-  if (is.null(value) || length(value) < 1L || is.na(value[[1L]])) {
+  value <- if (type %in% c("pmid", "pmcid", "doi")) rec[[type]]
+
+  if (!.ncbi_has_text(value)) {
     return(NA_character_)
   }
-  
-  as.character(value[[1L]])
+
+  value <- value[[1L]]
+
+  if (is.numeric(value)) {
+    return(format(value, scientific = FALSE, trim = TRUE))
+  }
+
+  as.character(value)
 }
 
 
-#' NCBI ID Converter: normalize matching keys
+#' NCBI: does a record field hold a non-empty value?
 #'
-#' @param x A character vector.
-#' @param type A single identifier type string.
+#' @param value A record field, possibly `NULL`.
 #'
-#' @return A character vector.
+#' @return A single logical value.
 #'
 #' @noRd
-.convert_ncbi_idconv_normalize_key <- function(
-    x,
-    type
+.ncbi_has_text <- function(value) {
+  length(value) >= 1L &&
+    !is.na(value[[1L]]) &&
+    nzchar(as.character(value[[1L]]))
+}
+
+
+#' NCBI ESummary: build one metadata row
+#'
+#' @param rec A PubMed or PMC ESummary record.
+#' @param pmid,pmcid The record's PMID and PMCID, or `NA_character_`.
+#' @param url The record's URL.
+#'
+#' @return A one-row data.frame with the metadata columns.
+#'
+#' @noRd
+.meta_ncbi_row <- function(
+    rec,
+    pmid,
+    pmcid,
+    url
 ) {
-  out <- as.character(x)
-  
-  out[is.na(out)] <- NA_character_
-  
-  if (identical(type, "doi")) {
-    out <- tolower(out)
+  data.frame(
+    title = rec[["title"]] %||% NA_character_,
+    year = .ncbi_accession_year_from_value(rec[["pubdate"]]),
+    container = rec[["source"]] %||% NA_character_,
+    doi = .ncbi_articleid(ids = rec[["articleids"]], idtype = "doi"),
+    pmid = pmid,
+    pmcid = pmcid,
+    url = url,
+    provider = "ncbi",
+    stringsAsFactors = FALSE
+  )
+}
+
+
+#' NCBI: build link rows for one identifier
+#'
+#' @param query_id The identifier the links belong to.
+#' @param linked A named character vector of linked identifiers, named by
+#'   type; missing and empty ones are dropped.
+#'
+#' @return A data.frame with columns `query_id`, `linked_type`,
+#'   `linked_value` and `provider`, or `NULL` if no link is left.
+#'
+#' @noRd
+.links_ncbi_rows <- function(
+    query_id,
+    linked
+) {
+  linked <- linked[!is.na(linked) & nzchar(linked)]
+
+  if (length(linked) == 0L) {
+    return(NULL)
   }
-  
-  out
+
+  data.frame(
+    query_id = query_id,
+    linked_type = names(linked),
+    linked_value = unname(linked),
+    provider = "ncbi",
+    stringsAsFactors = FALSE
+  )
+}
+
+
+#' NCBI: bind rows, dropping `NULL`
+#'
+#' @param rows A list of data frames and `NULL`.
+#'
+#' @return One data.frame; without rows if every element is `NULL`.
+#'
+#' @noRd
+.ncbi_rbind <- function(rows) {
+  rows <- rows[!vapply(rows, is.null, logical(1))]
+
+  if (length(rows) == 0L) {
+    return(data.frame())
+  }
+
+  do.call(rbind, rows)
 }

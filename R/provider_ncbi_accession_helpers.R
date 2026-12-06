@@ -125,7 +125,8 @@
 #' @param ... Passed to `.scholidonline_esearch_entrez()`.
 #' @param quiet Logical.
 #'
-#' @return A character vector of Entrez record IDs, possibly length zero.
+#' @return A character vector of Entrez record IDs, possibly length zero, or
+#'   `NULL` if the request failed.
 #'
 #' @noRd
 .ncbi_accession_esearch_ids <- function(
@@ -151,7 +152,7 @@
   )
 
   if (is.null(js) || is.null(js$esearchresult)) {
-    return(character())
+    return(NULL)
   }
 
   ids <- js$esearchresult$idlist
@@ -189,6 +190,11 @@
 #' internal record ID. This helper first tries a direct accession lookup, then
 #' falls back to `esearch` followed by `esummary` when no matching record is
 #' found.
+#'
+#' The direct lookup of a BioProject, SRA, GEO or assembly accession always
+#' answers "Invalid uid", which reads as "no such record". So if the ESearch
+#' request fails, the answer is unknown, and this helper returns `NULL`
+#' rather than that first response.
 #'
 #' @param db A single Entrez database name.
 #' @param x A single normalized accession string.
@@ -229,6 +235,10 @@
     quiet = quiet
   )
 
+  if (is.null(ids)) {
+    return(NULL)
+  }
+
   if (length(ids) < 1L) {
     return(js)
   }
@@ -244,6 +254,11 @@
 
 #' Collect accession-like values from an Entrez ESummary record
 #'
+#' @description
+#' Fields are read by their exact names: `$` would also match a longer
+#' name, so that one new field starting with the same letters would break
+#' the lookup.
+#'
 #' @param rec A single ESummary record list.
 #'
 #' @return A character vector of candidate accession values.
@@ -254,15 +269,20 @@
     return(character())
   }
 
-  values <- c(
-    rec$accession,
-    rec$acc,
-    rec$project_acc,
-    rec$assemblyaccession,
-    rec$latestaccession,
-    rec$lastmajorreleaseaccession,
-    rec$gbuid
-  )
+  values <- rec[
+    intersect(
+      c(
+        "accession",
+        "accessionversion",
+        "project_acc",
+        "assemblyaccession",
+        "latestaccession",
+        "lastmajorreleaseaccession",
+        "gbuid"
+      ),
+      names(rec)
+    )
+  ]
 
   values <- values[
     vapply(
@@ -276,8 +296,8 @@
 
   xml <- paste(
     c(
-      rec$runs %||% character(),
-      rec$expxml %||% character()
+      rec[["runs"]] %||% character(),
+      rec[["expxml"]] %||% character()
     ),
     collapse = " "
   )
@@ -324,7 +344,7 @@
     return(TRUE)
   }
 
-  rec_id <- rec$id %||% rec$uid %||% NA_character_
+  rec_id <- rec[["id"]] %||% rec[["uid"]] %||% NA_character_
 
   if (identical(as.character(rec_id), x)) {
     return(TRUE)
@@ -439,7 +459,7 @@
     return(NA)
   }
 
-  if (!is.null(rec$error)) {
+  if (!is.null(rec[["error"]])) {
     return(FALSE)
   }
 
@@ -459,7 +479,10 @@
     return(NA_character_)
   }
 
-  title <- rec$title %||% rec$caption %||% rec$name %||% NA_character_
+  title <- rec[["title"]] %||%
+    rec[["caption"]] %||%
+    rec[["name"]] %||%
+    NA_character_
 
   if (is.null(title) || !nzchar(title)) {
     NA_character_

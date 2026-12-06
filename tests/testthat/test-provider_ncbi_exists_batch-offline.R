@@ -186,11 +186,11 @@ testthat::test_that(
         list(
           records = list(
             list(
-              requested_id = "PMC6784763",
+              `requested-id` = "PMC6784763",
               pmcid = "PMC6784763"
             ),
             list(
-              requested_id = "PMC999999999",
+              `requested-id` = "PMC999999999",
               status = "error"
             )
           )
@@ -245,7 +245,7 @@ testthat::test_that(
         list(
           records = list(
             list(
-              requested_id = "PMC0000001",
+              `requested-id` = "PMC0000001",
               pmcid = "PMC0000001"
             )
           )
@@ -273,7 +273,7 @@ testthat::test_that(
         list(
           records = list(
             list(
-              requested_id = "PMC6784763"
+              `requested-id` = "PMC6784763"
             )
           )
         )

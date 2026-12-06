@@ -86,7 +86,7 @@ testthat::test_that(
     testthat::expect_identical(
       mock$calls$url,
       paste0(
-        "https://www.ncbi.nlm.nih.gov/pmc/utils/idconv/v1.0/",
+        "https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/",
         "?format=json&ids=PMC12345&tool=scholidonline",
         "&email=x%40example.org"
       )

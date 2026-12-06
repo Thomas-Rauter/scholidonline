@@ -55,6 +55,21 @@
   comes only if Europe PMC fails too. Conversions now warn in that case as
   well, unless `quiet = TRUE`.
 
+- Fixed `id_metadata()` leaving the `doi`, `pmid` and `pmcid` columns empty
+  for PMIDs and PMCIDs with NCBI, their default provider:
+  `id_metadata("23193287")` gave `doi = NA`, and `id_metadata("PMC3531190")`
+  gave `NA` for `doi` and `pmid`. They now come from the identifiers NCBI
+  lists for each article.
+
+- Fixed `id_links()` giving no DOI for PMIDs of articles that are not in
+  PubMed Central, which is most of PubMed, while `id_convert()` found it.
+  NCBI now links each PMID to its DOI, and to its PMCID if it has one.
+
+- Fixed `id_exists()` giving `FALSE` for BioProject, SRA, GEO and assembly
+  accessions when NCBI failed to answer, for example after too many
+  requests (HTTP 429). It now gives `NA`, with a warning unless
+  `quiet = TRUE`.
+
 ## New features
 
 - Added `from = "auto"` to `id_convert()`. It infers the source type like

@@ -1,414 +1,152 @@
+# .links_pmid_ncbi_batch() reads PubMed ESummary records and
+# .links_pmcid_ncbi_batch() the PMC ID Converter. The parsing tests use the
+# fake services in helper-fake_services.R.
+
+
+links_batch_functions <- list(
+  pmid = .links_pmid_ncbi_batch,
+  pmcid = .links_pmcid_ncbi_batch
+)
+
+
 testthat::test_that(
-  ".links_ncbi_idconv_batch() rejects unused dots",
+  "the NCBI link batch providers reject bad arguments",
   {
-    testthat::expect_error(
-      .links_ncbi_idconv_batch(
-        x = "31469695",
-        query_type = "pmid",
-        unused = TRUE,
-        quiet = TRUE
+    for (fun in links_batch_functions) {
+      testthat::expect_error(
+        fun(x = "31469695", unused = TRUE, quiet = TRUE)
       )
-    )
+      testthat::expect_error(
+        fun(x = 31469695, quiet = TRUE),
+        "`x` must be a character vector.",
+        fixed = TRUE
+      )
+    }
   }
 )
 
+
 testthat::test_that(
-  ".links_ncbi_idconv_batch() rejects invalid query_type",
+  "the NCBI link batch providers give no rows without an answer",
   {
-    testthat::expect_error(
-      .links_ncbi_idconv_batch(
-        x = "31469695",
-        query_type = "doi",
-        quiet = TRUE
+    responses <- list(
+      "no valid input" = NULL,
+      "request failure" = list(
+        .scholidonline_req_perform_safe = function(req) NULL
       ),
-      "`query_type` must be either \"pmid\" or \"pmcid\".",
-      fixed = TRUE
-    )
-  }
-)
-
-testthat::test_that(
-  ".links_ncbi_idconv_batch() rejects non-character input",
-  {
-    testthat::expect_error(
-      .links_ncbi_idconv_batch(
-        x = 31469695,
-        query_type = "pmid",
-        quiet = TRUE
+      "HTTP error" = list(
+        .scholidonline_req_perform_safe = function(req) "response",
+        .scholidonline_resp_status = function(resp) 500L
       ),
-      "`x` must be a character vector.",
-      fixed = TRUE
-    )
-  }
-)
-
-testthat::test_that(
-  ".links_ncbi_idconv_batch() returns empty data.frame for no valid input",
-  {
-    out <- .links_ncbi_idconv_batch(
-      x = c(NA_character_, ""),
-      query_type = "pmid",
-      quiet = TRUE
-    )
-    
-    testthat::expect_s3_class(out, "data.frame")
-    testthat::expect_identical(
-      nrow(out),
-      0L
-    )
-  }
-)
-
-testthat::test_that(
-  ".links_ncbi_idconv_batch() returns empty data.frame on request failure",
-  {
-    testthat::local_mocked_bindings(
-      .scholidonline_req_perform_safe = function(req) {
-        NULL
-      },
-      .ncbi_rate_limit = function(quiet = FALSE) {
-        invisible(NULL)
-      }
-    )
-    
-    out <- .links_ncbi_idconv_batch(
-      x = "31469695",
-      query_type = "pmid",
-      quiet = TRUE
-    )
-    
-    testthat::expect_s3_class(out, "data.frame")
-    testthat::expect_identical(
-      nrow(out),
-      0L
-    )
-  }
-)
-
-testthat::test_that(
-  ".links_ncbi_idconv_batch() returns empty data.frame on HTTP error",
-  {
-    testthat::local_mocked_bindings(
-      .scholidonline_req_perform_safe = function(req) {
-        "response"
-      },
-      .scholidonline_resp_status = function(resp) {
-        500L
-      },
-      .ncbi_rate_limit = function(quiet = FALSE) {
-        invisible(NULL)
-      }
-    )
-    
-    out <- .links_ncbi_idconv_batch(
-      x = "31469695",
-      query_type = "pmid",
-      quiet = TRUE
-    )
-    
-    testthat::expect_s3_class(out, "data.frame")
-    testthat::expect_identical(
-      nrow(out),
-      0L
-    )
-  }
-)
-
-testthat::test_that(
-  ".links_ncbi_idconv_batch() returns empty data.frame on JSON parse failure",
-  {
-    testthat::local_mocked_bindings(
-      .scholidonline_req_perform_safe = function(req) {
-        "response"
-      },
-      .scholidonline_resp_status = function(resp) {
-        200L
-      },
-      .scholidonline_resp_body_json = function(resp) {
-        stop("bad json", call. = FALSE)
-      },
-      .ncbi_rate_limit = function(quiet = FALSE) {
-        invisible(NULL)
-      }
-    )
-    
-    out <- .links_ncbi_idconv_batch(
-      x = "31469695",
-      query_type = "pmid",
-      quiet = TRUE
-    )
-    
-    testthat::expect_s3_class(out, "data.frame")
-    testthat::expect_identical(
-      nrow(out),
-      0L
-    )
-  }
-)
-
-testthat::test_that(
-  ".links_ncbi_idconv_batch() returns empty data.frame without records",
-  {
-    testthat::local_mocked_bindings(
-      .scholidonline_req_perform_safe = function(req) {
-        "response"
-      },
-      .scholidonline_resp_status = function(resp) {
-        200L
-      },
-      .scholidonline_resp_body_json = function(resp) {
-        list(records = list())
-      },
-      .ncbi_rate_limit = function(quiet = FALSE) {
-        invisible(NULL)
-      }
-    )
-    
-    out <- .links_ncbi_idconv_batch(
-      x = "31469695",
-      query_type = "pmid",
-      quiet = TRUE
-    )
-    
-    testthat::expect_s3_class(out, "data.frame")
-    testthat::expect_identical(
-      nrow(out),
-      0L
-    )
-  }
-)
-
-testthat::test_that(
-  ".links_ncbi_idconv_batch() parses PMID query records",
-  {
-    testthat::local_mocked_bindings(
-      .scholidonline_req_perform_safe = function(req) {
-        "response"
-      },
-      .scholidonline_resp_status = function(resp) {
-        200L
-      },
-      .scholidonline_resp_body_json = function(resp) {
-        list(
-          records = list(
-            list(
-              pmid = "31469695",
-              pmcid = "PMC6784763",
-              doi = "10.1097/EDE.0000000000001091"
-            ),
-            list(
-              requested_id = "999999999",
-              status = "error"
-            )
-          )
-        )
-      },
-      .ncbi_rate_limit = function(quiet = FALSE) {
-        invisible(NULL)
-      }
-    )
-    
-    out <- .links_ncbi_idconv_batch(
-      x = c("31469695", "999999999"),
-      query_type = "pmid",
-      quiet = TRUE
-    )
-    
-    testthat::expect_identical(
-      out$query_id,
-      c("31469695", "31469695", "31469695")
-    )
-    
-    testthat::expect_identical(
-      out$linked_type,
-      c("pmid", "pmcid", "doi")
-    )
-    
-    testthat::expect_identical(
-      out$linked_value,
-      c(
-        "31469695",
-        "PMC6784763",
-        "10.1097/EDE.0000000000001091"
+      "JSON parse failure" = list(
+        .scholidonline_req_perform_safe = function(req) "response",
+        .scholidonline_resp_status = function(resp) 200L,
+        .scholidonline_resp_body_json = function(resp, ...) {
+          stop("bad json", call. = FALSE)
+        }
+      ),
+      "empty answer" = list(
+        .scholidonline_req_perform_safe = function(req) "response",
+        .scholidonline_resp_status = function(resp) 200L,
+        .scholidonline_resp_body_json = function(resp, ...) {
+          list(records = list(), result = list(uids = list()))
+        }
       )
     )
-    
-    testthat::expect_identical(
-      out$provider,
-      c("ncbi", "ncbi", "ncbi")
-    )
-  }
-)
 
-testthat::test_that(
-  ".links_ncbi_idconv_batch() parses PMCID query records",
-  {
-    testthat::local_mocked_bindings(
-      .scholidonline_req_perform_safe = function(req) {
-        "response"
-      },
-      .scholidonline_resp_status = function(resp) {
-        200L
-      },
-      .scholidonline_resp_body_json = function(resp) {
-        list(
-          records = list(
-            list(
-              pmid = "31469695",
-              pmcid = "PMC6784763",
-              doi = "10.1097/EDE.0000000000001091"
-            )
+    rows <- function(bindings, type) {
+      x <- if (identical(type, "pmcid")) "PMC6784763" else "31469695"
+
+      if (is.null(bindings)) {
+        x <- c(NA_character_, "")
+      } else {
+        do.call(
+          testthat::local_mocked_bindings,
+          c(
+            bindings,
+            list(.ncbi_rate_limit = function(...) NULL, .env = environment())
           )
         )
-      },
-      .ncbi_rate_limit = function(quiet = FALSE) {
-        invisible(NULL)
       }
-    )
-    
-    out <- .links_ncbi_idconv_batch(
-      x = "PMC6784763",
-      query_type = "pmcid",
-      quiet = TRUE
-    )
-    
-    testthat::expect_identical(
-      out$query_id,
-      c("PMC6784763", "PMC6784763", "PMC6784763")
-    )
-    
-    testthat::expect_identical(
-      out$linked_type,
-      c("pmid", "pmcid", "doi")
-    )
-    
-    testthat::expect_identical(
-      out$linked_value,
-      c(
-        "31469695",
-        "PMC6784763",
-        "10.1097/EDE.0000000000001091"
-      )
-    )
+
+      out <- links_batch_functions[[type]](x = x, quiet = TRUE)
+      testthat::expect_s3_class(out, "data.frame")
+      nrow(out)
+    }
+
+    for (case in names(responses)) {
+      for (type in names(links_batch_functions)) {
+        testthat::expect_identical(
+          rows(responses[[case]], type),
+          0L,
+          info = paste(type, case)
+        )
+      }
+    }
   }
 )
 
-testthat::test_that(
-  ".links_ncbi_idconv_batch() skips records without query key",
-  {
-    testthat::local_mocked_bindings(
-      .scholidonline_req_perform_safe = function(req) {
-        "response"
-      },
-      .scholidonline_resp_status = function(resp) {
-        200L
-      },
-      .scholidonline_resp_body_json = function(resp) {
-        list(
-          records = list(
-            list(
-              doi = "10.1097/EDE.0000000000001091"
-            )
-          )
-        )
-      },
-      .ncbi_rate_limit = function(quiet = FALSE) {
-        invisible(NULL)
-      }
-    )
-    
-    out <- .links_ncbi_idconv_batch(
-      x = "31469695",
-      query_type = "pmid",
-      quiet = TRUE
-    )
-    
-    testthat::expect_s3_class(out, "data.frame")
-    testthat::expect_identical(
-      nrow(out),
-      0L
-    )
-  }
-)
 
 testthat::test_that(
-  ".links_pmid_ncbi_batch() forwards to shared helper",
+  ".links_pmid_ncbi_batch() reads the PMCID and DOI from PubMed (B6)",
   {
-    testthat::local_mocked_bindings(
-      .links_ncbi_idconv_batch = function(
-    x,
-    query_type,
-    ...,
-    quiet = FALSE
-      ) {
-        testthat::expect_identical(
-          x,
-          c("31469695", "999999999")
-        )
-        testthat::expect_identical(
-          query_type,
-          "pmid"
-        )
-        
-        data.frame(
-          query_id = "31469695",
-          linked_type = "pmcid",
-          linked_value = "PMC6784763",
-          provider = "ncbi",
-          stringsAsFactors = FALSE
-        )
-      }
-    )
-    
+    calls <- local_fake_services()
+
     out <- .links_pmid_ncbi_batch(
-      c("31469695", "999999999"),
+      x = c("23193287", "1", "99999999", NA_character_),
       quiet = TRUE
     )
-    
+
     testthat::expect_identical(
-      out$linked_value,
-      "PMC6784763"
+      out,
+      data.frame(
+        query_id = c("23193287", "23193287", "1"),
+        linked_type = c("pmcid", "doi", "doi"),
+        linked_value = c(
+          "PMC3531190",
+          "10.1093/nar/gks1195",
+          "10.1016/0006-2944(75)90147-7"
+        ),
+        provider = "ncbi",
+        stringsAsFactors = FALSE
+      )
+    )
+    testthat::expect_identical(
+      calls$urls,
+      paste0(
+        "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi",
+        "?db=pubmed&id=23193287%2C1%2C99999999&retmode=json"
+      )
     )
   }
 )
 
+
 testthat::test_that(
-  ".links_pmcid_ncbi_batch() forwards to shared helper",
+  ".links_pmcid_ncbi_batch() reads the PMID and DOI from the ID Converter",
   {
-    testthat::local_mocked_bindings(
-      .links_ncbi_idconv_batch = function(
-    x,
-    query_type,
-    ...,
-    quiet = FALSE
-      ) {
-        testthat::expect_identical(
-          x,
-          c("PMC6784763", "PMC999999999")
-        )
-        testthat::expect_identical(
-          query_type,
-          "pmcid"
-        )
-        
-        data.frame(
-          query_id = "PMC6784763",
-          linked_type = "pmid",
-          linked_value = "31469695",
-          provider = "ncbi",
-          stringsAsFactors = FALSE
-        )
-      }
-    )
-    
+    calls <- local_fake_services()
+
     out <- .links_pmcid_ncbi_batch(
-      c("PMC6784763", "PMC999999999"),
+      x = c("PMC6784763", "PMC999999999", "PMC3531190"),
       quiet = TRUE
     )
-    
+
     testthat::expect_identical(
-      out$linked_value,
-      "31469695"
+      out,
+      data.frame(
+        query_id = c("PMC6784763", "PMC6784763", "PMC3531190", "PMC3531190"),
+        linked_type = c("pmid", "doi", "pmid", "doi"),
+        linked_value = c(
+          "31469695",
+          "10.1097/EDE.0000000000001091",
+          "23193287",
+          "10.1093/nar/gks1195"
+        ),
+        provider = "ncbi",
+        stringsAsFactors = FALSE
+      )
     )
+    testthat::expect_length(calls$urls, 1L)
   }
 )

@@ -739,16 +739,17 @@ testthat::test_that(
 )
 
 testthat::test_that(
-  ".convert_ncbi_articleids_to_doi() handles NULL and malformed data.frame input",
+  ".ncbi_articleid() handles NULL and malformed data.frame input",
   {
     testthat::expect_identical(
-      .convert_ncbi_articleids_to_doi(NULL),
+      .ncbi_articleid(NULL, idtype = "doi"),
       NA_character_
     )
     
     testthat::expect_identical(
-      .convert_ncbi_articleids_to_doi(
-        data.frame(
+      .ncbi_articleid(
+        idtype = "doi",
+        ids = data.frame(
           idtype = "pubmed",
           value = "31469695",
           stringsAsFactors = FALSE
@@ -758,8 +759,9 @@ testthat::test_that(
     )
     
     testthat::expect_identical(
-      .convert_ncbi_articleids_to_doi(
-        data.frame(
+      .ncbi_articleid(
+        idtype = "doi",
+        ids = data.frame(
           idtype = "doi",
           stringsAsFactors = FALSE
         )
@@ -770,11 +772,12 @@ testthat::test_that(
 )
 
 testthat::test_that(
-  ".convert_ncbi_articleids_to_doi() handles empty DOI values",
+  ".ncbi_articleid() handles empty DOI values",
   {
     testthat::expect_identical(
-      .convert_ncbi_articleids_to_doi(
-        data.frame(
+      .ncbi_articleid(
+        idtype = "doi",
+        ids = data.frame(
           idtype = "doi",
           value = "",
           stringsAsFactors = FALSE
@@ -784,8 +787,9 @@ testthat::test_that(
     )
     
     testthat::expect_identical(
-      .convert_ncbi_articleids_to_doi(
-        list(
+      .ncbi_articleid(
+        idtype = "doi",
+        ids = list(
           list(
             idtype = "doi",
             value = ""
@@ -798,11 +802,12 @@ testthat::test_that(
 )
 
 testthat::test_that(
-  ".convert_ncbi_articleids_to_doi() returns NA when list has no DOI",
+  ".ncbi_articleid() returns NA when list has no DOI",
   {
     testthat::expect_identical(
-      .convert_ncbi_articleids_to_doi(
-        list(
+      .ncbi_articleid(
+        idtype = "doi",
+        ids = list(
           list(
             idtype = "pubmed",
             value = "31469695"
@@ -933,7 +938,7 @@ testthat::test_that(
               doi = "10.1097/EDE.0000000000001091"
             ),
             list(
-              requested_id = "999999999",
+              `requested-id` = "999999999",
               status = "error"
             )
           )
@@ -1061,10 +1066,10 @@ testthat::test_that(
 )
 
 testthat::test_that(
-  ".convert_ncbi_idconv_record_value() handles missing values",
+  ".ncbi_idconv_value() handles missing values",
   {
     testthat::expect_identical(
-      .convert_ncbi_idconv_record_value(
+      .ncbi_idconv_value(
         rec = list(),
         type = "pmid"
       ),
@@ -1072,7 +1077,7 @@ testthat::test_that(
     )
     
     testthat::expect_identical(
-      .convert_ncbi_idconv_record_value(
+      .ncbi_idconv_value(
         rec = list(pmid = NA_character_),
         type = "pmid"
       ),
@@ -1080,7 +1085,7 @@ testthat::test_that(
     )
     
     testthat::expect_identical(
-      .convert_ncbi_idconv_record_value(
+      .ncbi_idconv_value(
         rec = list(pmid = "31469695"),
         type = "unknown"
       ),
@@ -1090,22 +1095,49 @@ testthat::test_that(
 )
 
 testthat::test_that(
-  ".convert_ncbi_idconv_normalize_key() lowercases DOI only",
+  ".ncbi_idconv_value() gives the numeric PMIDs the service sends as strings",
   {
     testthat::expect_identical(
-      .convert_ncbi_idconv_normalize_key(
-        x = "10.1097/EDE.0000000000001091",
-        type = "doi"
-      ),
-      "10.1097/ede.0000000000001091"
+      .ncbi_idconv_value(rec = list(pmid = 10000000L), type = "pmid"),
+      "10000000"
     )
-    
     testthat::expect_identical(
-      .convert_ncbi_idconv_normalize_key(
-        x = "PMC6784763",
-        type = "pmcid"
+      .ncbi_idconv_value(rec = list(pmid = 1e7), type = "pmid"),
+      "10000000"
+    )
+  }
+)
+
+testthat::test_that(
+  ".ncbi_idconv_match() matches records by requested-id (B19)",
+  {
+    records <- list(
+      list(
+        doi = "10.1097/ede.0000000000001091",
+        pmcid = "PMC6784763",
+        pmid = 31469695L,
+        `requested-id` = "10.1097/EDE.0000000000001091"
       ),
-      "PMC6784763"
+      list(
+        doi = "10.1000/missing",
+        `requested-id` = "10.1000/missing",
+        status = "error"
+      ),
+      list(pmcid = "PMC3531190")
+    )
+
+    out <- .ncbi_idconv_match(
+      x = c("10.1000/missing", "10.1097/EDE.0000000000001091", "10.1000/x"),
+      records = records,
+      from = "doi"
+    )
+
+    testthat::expect_identical(out, list(records[[2]], records[[1]], NULL))
+
+    # Records without requested-id are matched by their `from` value.
+    testthat::expect_identical(
+      .ncbi_idconv_match(x = "PMC3531190", records = records, from = "pmcid"),
+      list(records[[3]])
     )
   }
 )

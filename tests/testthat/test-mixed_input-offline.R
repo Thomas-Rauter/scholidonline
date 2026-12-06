@@ -151,7 +151,7 @@ testthat::test_that(
           "?db=pubmed&id=31469695%2C23193287&retmode=json"
         ),
         paste0(
-          "https://www.ncbi.nlm.nih.gov/pmc/utils/idconv/v1.0/",
+          "https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/",
           "?format=json&ids=PMC6784763%2CPMC3531190"
         )
       )

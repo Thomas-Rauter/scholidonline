@@ -38,7 +38,7 @@
   epmc_search = "https://www.ebi.ac.uk/europepmc/webservices/rest/search",
   ncbi_esearch = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
   ncbi_esummary = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi",
-  ncbi_idconv = "https://www.ncbi.nlm.nih.gov/pmc/utils/idconv/v1.0/",
+  ncbi_idconv = "https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/",
   openalex = "https://api.openalex.org",
   orcid = "https://pub.orcid.org/v3.0",
   ror = "https://api.ror.org/v2/organizations",

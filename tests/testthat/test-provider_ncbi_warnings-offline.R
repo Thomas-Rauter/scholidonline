@@ -1,5 +1,5 @@
 testthat::test_that(
-  "NCBI link batch helper warns on request failure and HTTP error",
+  "NCBI link batch provider warns on request failure and HTTP error",
   {
     testthat::local_mocked_bindings(
       .scholidonline_req_perform_safe = function(req) {
@@ -11,9 +11,8 @@ testthat::test_that(
     )
     
     testthat::expect_warning(
-      out <- .links_ncbi_idconv_batch(
+      out <- .links_pmid_ncbi_batch(
         x = "31469695",
-        query_type = "pmid",
         quiet = FALSE
       ),
       "NCBI request failed.",
@@ -36,9 +35,8 @@ testthat::test_that(
     )
     
     testthat::expect_warning(
-      out <- .links_ncbi_idconv_batch(
+      out <- .links_pmid_ncbi_batch(
         x = "31469695",
-        query_type = "pmid",
         quiet = FALSE
       ),
       "NCBI request returned HTTP 500.",
