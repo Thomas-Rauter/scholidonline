@@ -8,9 +8,13 @@
 #' `id_links()` is vectorized over `x` and returns a long data.frame with one
 #' row per discovered identifier link.
 #'
-#' Typical links include DOI <-> PMID, DOI <-> PMCID, PMID <-> PMCID,
-#' arXiv ID <-> DOI, ORCID -> DOI for works recorded in ORCID, and OpenAlex
-#' work -> DOI, PMID, or PMCID where present in the OpenAlex record.
+#' Typical links include PMID <-> PMCID, PMID or PMCID -> DOI, arXiv ID ->
+#' DOI, ORCID -> DOI for works recorded in ORCID, and OpenAlex work -> DOI,
+#' PMID, or PMCID where present in the OpenAlex record. A DOI links to the
+#' identifiers that Crossref records for other instances of the same work,
+#' such as its preprint, another version, or a translation. Crossref records
+#' don't give a work's own PMID or PMCID; use [id_convert()] to find those
+#' for a DOI.
 #'
 #' Link discovery is not available for every supported identifier type; use
 #' [scholidonline_capabilities()] to check whether `links` is supported.

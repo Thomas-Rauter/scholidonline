@@ -217,3 +217,21 @@ testthat::test_that(
     testthat::expect_match(out$title, "bandits multi-bras", fixed = TRUE)
   }
 )
+
+
+testthat::test_that(
+  "Crossref metadata of a preprint without a container works (B11)",
+  {
+    skip_if_no_internet_for_live_tests()
+
+    out <- id_metadata(
+      "10.1101/2020.03.22.002386",
+      provider = "crossref",
+      quiet = TRUE
+    )
+
+    testthat::expect_identical(out$provider, "crossref")
+    testthat::expect_identical(out$year, 2020L)
+    testthat::expect_identical(out$container, NA_character_)
+  }
+)

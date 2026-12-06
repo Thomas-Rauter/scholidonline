@@ -285,3 +285,30 @@ testthat::test_that(
     testthat::expect_identical(out$provider, "doi.org")
   }
 )
+
+testthat::test_that(
+  ".meta_doi_doi_org() gives NA for an empty container-title array (B11)",
+  {
+    do.call(
+      testthat::local_mocked_bindings,
+      scalar_check_bindings()
+    )
+    do.call(
+      testthat::local_mocked_bindings,
+      doi_org_http_bindings(
+        status = 200L,
+        json = list(
+          title = "Paper title",
+          `container-title` = list(),
+          issued = list(`date-parts` = list(list(2020L, 3L, 22L)))
+        )
+      )
+    )
+
+    out <- .meta_doi_doi_org("10.1000/test", quiet = TRUE)
+
+    testthat::expect_identical(out$title, "Paper title")
+    testthat::expect_identical(out$year, 2020L)
+    testthat::expect_identical(out$container, NA_character_)
+  }
+)

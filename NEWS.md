@@ -70,6 +70,19 @@
   requests (HTTP 429). It now gives `NA`, with a warning unless
   `quiet = TRUE`.
 
+- Fixed `id_metadata()` aborting the whole call when the Crossref or
+  doi.org record of a DOI has an empty title or journal field, as bioRxiv
+  preprints such as `10.1101/2020.03.22.002386` have. Such a field now
+  gives `NA`.
+
+- Fixed `id_links()` for DOIs listing every identifier that Crossref
+  relates to the work, such as its references and reviews, and calling each
+  one a DOI, URLs and arXiv IDs included. It now lists only other instances
+  of the same work, such as its preprint, another version, or a
+  translation, each with its type: `doi`, `arxiv`, `pmid`, or `pmcid`. The
+  documentation no longer promises the PMID and PMCID of a DOI, which
+  Crossref doesn't record; `id_convert()` finds them.
+
 ## New features
 
 - Added `from = "auto"` to `id_convert()`. It infers the source type like

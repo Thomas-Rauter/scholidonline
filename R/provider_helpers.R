@@ -1,5 +1,6 @@
-# Request helpers for endpoints that several provider functions share. They
-# send their requests through the HTTP layer in R/http_helpers.R.
+# Helpers that several provider functions share: requests to shared
+# endpoints, which go through the HTTP layer in R/http_helpers.R, and the
+# metadata row of a DOI record.
 
 
 #' Europe PMC search helper
@@ -113,4 +114,86 @@
     service = "ncbi",
     quiet = quiet
   )
+}
+
+
+#' Build a metadata row from a Crossref work or a CSL JSON record
+#'
+#' @description
+#' Crossref works and the CSL JSON records that doi.org serves name their
+#' fields alike. Crossref gives `title` and `container-title` as arrays,
+#' which can be empty (a bioRxiv preprint has no `container-title`), and CSL
+#' JSON gives strings or arrays, so each column takes the first non-empty
+#' value. The year is the first date part of `issued`.
+#'
+#' @param rec The record, parsed without simplification.
+#' @param doi The DOI that was looked up, for a record without `DOI`.
+#' @param provider The provider name for the `provider` column.
+#'
+#' @return A one-row data.frame with the metadata columns.
+#'
+#' @noRd
+.scholidonline_doi_meta_row <- function(
+    rec,
+    doi,
+    provider
+) {
+  rec_doi <- .scholidonline_first_text(rec[["DOI"]])
+
+  data.frame(
+    title = .scholidonline_first_text(rec[["title"]]),
+    year = .scholidonline_csl_year(rec[["issued"]]),
+    container = .scholidonline_first_text(rec[["container-title"]]),
+    doi = if (is.na(rec_doi)) doi else rec_doi,
+    pmid = NA_character_,
+    pmcid = NA_character_,
+    url = .scholidonline_first_text(rec[["URL"]]),
+    provider = provider,
+    stringsAsFactors = FALSE
+  )
+}
+
+
+#' First non-empty string of a JSON value
+#'
+#' @param value A string, an array of strings parsed as a list, or `NULL`.
+#'
+#' @return A single string, or `NA_character_` if `value` has none.
+#'
+#' @noRd
+.scholidonline_first_text <- function(value) {
+  for (item in as.list(value)) {
+    if (
+      is.character(item) &&
+        length(item) == 1L &&
+        !is.na(item) &&
+        nzchar(item)
+    ) {
+      return(item)
+    }
+  }
+
+  NA_character_
+}
+
+
+#' Year of a CSL date
+#'
+#' @param issued A CSL date object, such as `issued`, whose `date-parts` hold
+#'   one array per date, year first. The year is null for a work without a
+#'   date.
+#'
+#' @return A single integer, or `NA_integer_`.
+#'
+#' @noRd
+.scholidonline_csl_year <- function(issued) {
+  parts <- if (is.list(issued)) issued[["date-parts"]]
+  first <- if (length(parts) >= 1L) parts[[1L]]
+  year <- if (length(first) >= 1L) first[[1L]]
+
+  if (length(year) != 1L || !(is.numeric(year) || is.character(year))) {
+    return(NA_integer_)
+  }
+
+  suppressWarnings(as.integer(year))
 }

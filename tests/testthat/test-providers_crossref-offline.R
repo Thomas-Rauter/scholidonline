@@ -250,8 +250,12 @@ testthat::test_that(
         status = 200L,
         json = list(
           message = list(
-            `pubmed-id` = "12345",
-            pmcid = "PMC123"
+            relation = list(
+              `is-manuscript-of` = list(
+                list(`id-type` = "pmid", id = "12345"),
+                list(`id-type` = "pmcid", id = "PMC123")
+              )
+            )
           )
         )
       )
@@ -291,8 +295,8 @@ testthat::test_that(
           message = list(
             relation = list(
               `is-preprint-of` = list(
-                list(id = "10.1000/a"),
-                list(id = "10.1000/b")
+                list(`id-type` = "doi", id = "10.1000/a"),
+                list(`id-type` = "doi", id = "10.1000/b")
               )
             )
           )
@@ -332,11 +336,13 @@ testthat::test_that(
         status = 200L,
         json = list(
           message = list(
-            `pubmed-id` = "12345",
-            pmcid = "PMC123",
             relation = list(
+              `is-manuscript-of` = list(
+                list(`id-type` = "pmid", id = "12345"),
+                list(`id-type` = "pmcid", id = "PMC123")
+              ),
               `is-preprint-of` = list(
-                list(id = "10.1000/a")
+                list(`id-type` = "doi", id = "10.1000/a")
               )
             )
           )
@@ -357,6 +363,55 @@ testthat::test_that(
     testthat::expect_identical(
       out$provider,
       c("crossref", "crossref", "crossref")
+    )
+  }
+)
+
+
+testthat::test_that(
+  ".links_doi_crossref() keeps same-work relations of supported types (B7)",
+  {
+    do.call(
+      testthat::local_mocked_bindings,
+      scalar_check_bindings()
+    )
+    do.call(
+      testthat::local_mocked_bindings,
+      crossref_http_bindings(
+        status = 200L,
+        json = list(
+          message = list(
+            relation = list(
+              references = list(
+                list(`id-type` = "doi", id = "10.1000/cited")
+              ),
+              `has-review` = list(
+                list(`id-type` = "doi", id = "10.1000/review")
+              ),
+              `has-version` = list(
+                list(`id-type` = "arxiv", id = "2101.09639v2"),
+                list(`id-type` = "uri", id = "https://example.org/v1"),
+                list(`id-type` = "pmcid", id = "340580948069"),
+                list(`id-type` = "doi", id = "")
+              ),
+              `is-translation-of` = list(
+                list(`id-type` = "doi", id = "10.4213/tm4377"),
+                list(`id-type` = "doi", id = "10.4213/tm4377")
+              )
+            )
+          )
+        )
+      )
+    )
+
+    testthat::expect_identical(
+      .links_doi_crossref("10.1000/test", quiet = TRUE),
+      data.frame(
+        linked_type = c("arxiv", "doi"),
+        linked_value = c("2101.09639v2", "10.4213/tm4377"),
+        provider = "crossref",
+        stringsAsFactors = FALSE
+      )
     )
   }
 )
@@ -523,5 +578,37 @@ testthat::test_that(
     testthat::expect_true(is.na(out$pmcid))
     testthat::expect_true(is.na(out$url))
     testthat::expect_identical(out$provider, "crossref")
+  }
+)
+
+
+testthat::test_that(
+  ".meta_doi_crossref() gives NA for empty arrays and a null year (B11)",
+  {
+    do.call(
+      testthat::local_mocked_bindings,
+      scalar_check_bindings()
+    )
+    do.call(
+      testthat::local_mocked_bindings,
+      crossref_http_bindings(
+        status = 200L,
+        json = list(
+          message = list(
+            DOI = "10.1000/test",
+            title = list(),
+            `container-title` = list(),
+            issued = list(`date-parts` = list(list(NULL)))
+          )
+        )
+      )
+    )
+
+    out <- .meta_doi_crossref("10.1000/test", quiet = TRUE)
+
+    testthat::expect_identical(out$title, NA_character_)
+    testthat::expect_identical(out$year, NA_integer_)
+    testthat::expect_identical(out$container, NA_character_)
+    testthat::expect_identical(out$doi, "10.1000/test")
   }
 )

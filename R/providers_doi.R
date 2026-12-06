@@ -59,27 +59,16 @@
     headers = c(
       Accept = "application/vnd.citationstyles.csl+json"
     ),
-    silent_404 = TRUE,
-    simplifyVector = TRUE
+    silent_404 = TRUE
   )
 
-  if (is.null(obj)) {
+  if (!is.list(obj)) {
     return(data.frame())
   }
-  
-  data.frame(
-    title = obj$title %||% NA_character_,
-    year = if (!is.null(obj$issued$`date-parts`)) {
-      obj$issued$`date-parts`[[1]][1]
-    } else {
-      NA_integer_
-    },
-    container        = obj$`container-title` %||% NA_character_,
-    doi              = obj$DOI %||% x,
-    pmid             = NA_character_,
-    pmcid            = NA_character_,
-    url              = obj$URL %||% NA_character_,
-    provider         = "doi.org",
-    stringsAsFactors = FALSE
+
+  .scholidonline_doi_meta_row(
+    rec = obj,
+    doi = x,
+    provider = "doi.org"
   )
 }

@@ -377,3 +377,23 @@ testthat::test_that(
     }
   }
 )
+
+
+testthat::test_that(
+  "Crossref links a DOI to other instances of the same work (B7)",
+  {
+    skip_if_no_internet_for_live_tests()
+
+    # The record also lists four reviews.
+    out <- id_links("10.1038/s41586-020-2012-7", quiet = TRUE)
+
+    testthat::expect_identical(out$linked_type, "doi")
+    testthat::expect_identical(out$linked_id, "10.1101/2020.01.22.914952")
+
+    out <- id_links("10.46298/epiga.2024.11695", quiet = TRUE)
+
+    testthat::expect_true(
+      "2305.12241" %in% out$linked_id[out$linked_type == "arxiv"]
+    )
+  }
+)
