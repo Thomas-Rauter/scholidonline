@@ -14,6 +14,8 @@
 #'
 #' Link discovery is not available for every supported identifier type; use
 #' [scholidonline_capabilities()] to check whether `links` is supported.
+#' With `type = "auto"`, elements of a type without link discovery give no
+#' rows; with an explicit `type`, such a type is an error.
 #'
 #' Only identifier links explicitly exposed by the queried provider are
 #' returned. `id_links()` does not retrieve general metadata or broader related
@@ -59,6 +61,10 @@ id_links <- function(
   .scholidonline_check_type_provider(
     type = type,
     provider = provider
+  )
+  .scholidonline_check_type_operation(
+    type = type,
+    operation = "links"
   )
   .scholidonline_check_quiet(quiet)
   

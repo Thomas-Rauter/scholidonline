@@ -220,6 +220,44 @@
 }
 
 
+#' Check that an explicit `type` supports an operation
+#'
+#' @description
+#' With `type = "auto"`, an element whose type lacks the operation gives the
+#' operation's empty result. With an explicit `type`, asking for an operation
+#' the type doesn't have is an argument error.
+#'
+#' @param type A single identifier type string, or `"auto"`.
+#' @param operation A single operation string: `"exists"`, `"meta"` or
+#'   `"links"`.
+#'
+#' @return Invisibly returns `NULL` if validation succeeds.
+#'
+#' @noRd
+.scholidonline_check_type_operation <- function(
+    type,
+    operation
+) {
+  if (identical(type, "auto")) {
+    return(invisible(NULL))
+  }
+
+  if (is.null(.scholidonline_registry()[[type]][[operation]])) {
+    rlang::abort(
+      paste0(
+        "Operation `",
+        operation,
+        "` not supported for type `",
+        type,
+        "`."
+      )
+    )
+  }
+
+  invisible(NULL)
+}
+
+
 #' Return all providers defined in the registry
 #'
 #' Extracts all providers from the internal Scholidonline registry returned
@@ -340,6 +378,8 @@
 #' @description
 #' Internal helper that resolves identifier types, normalizes inputs, and
 #' returns a mask of usable elements for unary and binary front-end functions.
+#' Each type's identifiers are normalized together, in one call to
+#' `scholid::normalize_scholid()`.
 #'
 #' @param x A character vector of identifiers.
 #' @param type A single identifier type string, or `"auto"` to infer the type
@@ -358,26 +398,21 @@
 ) {
   n <- length(x)
 
-  if (!is.null(to) && identical(type, "auto")) {
+  if (identical(type, "auto")) {
     type_vec <- .scholidonline_detect_types(x = x)
 
-    type_vec[!vapply(
-      type_vec,
-      FUN = function(f) {
-        if (is.na(f)) {
-          return(FALSE)
-        }
+    if (!is.null(to)) {
+      reg <- .scholidonline_registry()
+      convertible <- names(reg)[vapply(
+        X = names(reg),
+        FUN = function(from) {
+          identical(from, to) || !is.null(reg[[from]]$convert[[to]])
+        },
+        FUN.VALUE = logical(1)
+      )]
 
-        if (identical(f, to)) {
-          return(TRUE)
-        }
-
-        !is.null(.scholidonline_registry()[[f]]$convert[[to]])
-      },
-      FUN.VALUE = logical(1)
-    )] <- NA_character_
-  } else if (identical(type, "auto")) {
-    type_vec <- .scholidonline_detect_types(x = x)
+      type_vec[!type_vec %in% convertible] <- NA_character_
+    }
   } else {
     type_vec <- rep(
       x = type,
@@ -390,14 +425,12 @@
     times = n
   )
 
-  for (i in seq_len(n)) {
-    if (is.na(x[i]) || is.na(type_vec[i])) {
-      next
-    }
+  for (type_i in unique(type_vec[!is.na(type_vec)])) {
+    idx <- which(type_vec == type_i & !is.na(x))
 
-    x_norm[i] <- scholid::normalize_scholid(
-      x = x[i],
-      type = type_vec[i]
+    x_norm[idx] <- scholid::normalize_scholid(
+      x = x[idx],
+      type = type_i
     )
   }
 

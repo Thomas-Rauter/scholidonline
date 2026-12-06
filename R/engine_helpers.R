@@ -10,8 +10,7 @@
 #' This helper looks up a function in the package namespace and throws a
 #' descriptive error if the implementation is missing.
 #'
-#' It is used by both unary and binary execution engines to resolve
-#' dispatcher functions declared in the registry metadata.
+#' The engine uses it to find the dispatcher named in the registry.
 #'
 #' @param name A single dispatcher function name string.
 #'
@@ -51,11 +50,11 @@
 #' Resolve a provider for a scholidonline operation
 #'
 #' @description
-#' Internal helper used by the unary and binary dispatch engines to validate
-#' the provider argument against registry metadata.
+#' Internal helper used by the engine to validate the provider argument
+#' against registry metadata.
 #'
-#' For both engines, `"auto"` is preserved so that dispatchers can implement
-#' operation-specific fallback behavior.
+#' `"auto"` is preserved so that dispatchers can implement operation-specific
+#' fallback behavior.
 #'
 #' @param provider A single provider string or `"auto"`.
 #' @param meta A named list of operation metadata containing `providers`.
@@ -102,8 +101,8 @@
 #' Get a scholidonline batch dispatcher
 #'
 #' @description
-#' Internal helper used by the unary and binary engines to resolve an optional
-#' batch dispatcher for an operation.
+#' Internal helper used by the engine to resolve an optional batch dispatcher
+#' for an operation.
 #'
 #' Batch dispatcher names follow the scalar dispatcher naming convention with
 #' a `_batch` suffix.
@@ -135,21 +134,11 @@
 # Level 3 function (functions called by level 2 functions) definitions ---------
 
 
-#' Get a scholidonline dispatcher function
+#' Check that a dispatcher returned a single logical value
 #'
-#' @description
-#' Internal helper used by the scholidonline dispatch engine to resolve a
-#' dispatcher function by name.
+#' @param x The value a dispatcher returned for one identifier.
 #'
-#' This helper looks up a function in the package namespace and throws a
-#' descriptive error if the implementation is missing.
-#'
-#' It is used by both unary and binary execution engines to resolve
-#' dispatcher functions declared in the registry metadata.
-#'
-#' @param name A single dispatcher function name string.
-#'
-#' @return A function object corresponding to the requested dispatcher.
+#' @return `x`.
 #'
 #' @noRd
 .scholidonline_as_logical_scalar <- function(
@@ -166,21 +155,11 @@
 }
 
 
-#' Get a scholidonline dispatcher function
+#' Check that a dispatcher returned a single character value
 #'
-#' @description
-#' Internal helper used by the scholidonline dispatch engine to resolve a
-#' dispatcher function by name.
+#' @param x The value a dispatcher returned for one identifier.
 #'
-#' This helper looks up a function in the package namespace and throws a
-#' descriptive error if the implementation is missing.
-#'
-#' It is used by both unary and binary execution engines to resolve
-#' dispatcher functions declared in the registry metadata.
-#'
-#' @param name A single dispatcher function name string.
-#'
-#' @return A function object corresponding to the requested dispatcher.
+#' @return `x`.
 #'
 #' @noRd
 .scholidonline_as_character_scalar <- function(
@@ -194,4 +173,28 @@
   }
   
   x
+}
+
+
+#' Check that a dispatcher returned a data frame
+#'
+#' @param x The value a dispatcher returned for one identifier.
+#'
+#' @return `x`, or an empty data frame if `x` is `NULL`.
+#'
+#' @noRd
+.scholidonline_as_list_scalar <- function(x) {
+  if (is.null(x)) {
+    return(data.frame())
+  }
+  
+  if (is.data.frame(x)) {
+    return(x)
+  }
+  
+  if (is.list(x) && !is.data.frame(x) && length(x) == 1L) {
+    return(x)
+  }
+  
+  rlang::abort("`x` must be a data.frame, NULL, or a scalar list object.")
 }

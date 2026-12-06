@@ -68,3 +68,38 @@ skip_if_ncbi_live_unavailable <- function(out) {
   
   invisible(NULL)
 }
+
+
+#' Replace the throttles with stubs that record which service waited
+#'
+#' @description
+#' Lets offline tests send many mocked requests without sleeping between
+#' them, and shows which requests were throttled.
+#'
+#' @param env The frame of the test the stubs are for.
+#'
+#' @return An environment whose `services` element lists, in order, the
+#'   service of every throttled request.
+#' @keywords internal
+local_no_throttle <- function(env = parent.frame()) {
+  calls <- new.env(parent = emptyenv())
+  calls$services <- character()
+
+  record <- function(service) {
+    force(service)
+    function(quiet = FALSE) {
+      calls$services <- c(calls$services, service)
+      invisible(NULL)
+    }
+  }
+
+  testthat::local_mocked_bindings(
+    .arxiv_rate_limit = record("arxiv"),
+    .epmc_rate_limit = record("epmc"),
+    .ncbi_rate_limit = record("ncbi"),
+    .package = "scholidonline",
+    .env = env
+  )
+
+  calls
+}

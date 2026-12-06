@@ -4,30 +4,6 @@
 # package's own code all the way down to httr2.
 
 
-local_no_throttle <- function(env = parent.frame()) {
-  calls <- new.env(parent = emptyenv())
-  calls$services <- character()
-
-  record <- function(service) {
-    force(service)
-    function(quiet = FALSE) {
-      calls$services <- c(calls$services, service)
-      invisible(NULL)
-    }
-  }
-
-  testthat::local_mocked_bindings(
-    .arxiv_rate_limit = record("arxiv"),
-    .epmc_rate_limit = record("epmc"),
-    .ncbi_rate_limit = record("ncbi"),
-    .package = "scholidonline",
-    .env = env
-  )
-
-  calls
-}
-
-
 fake_http_bindings <- function(
     status = 200L,
     json = list(ok = TRUE),

@@ -42,7 +42,7 @@ whatever `scholidonline_capabilities()` returns, and the user-facing tour is
 - **One registry.** `.scholidonline_registry_spec` is the single source of
   truth for types, operations and providers. The registry is built from it
   once, when the package is built; `scholidonline_capabilities()` reads it,
-  and the engines dispatch by the function names it derives.
+  and the engine dispatches by the function names it derives.
 - **`"auto"` by default.** Most users don't know which service answers a
   question best, so `provider = "auto"` chooses, sometimes falling back to a
   second service. Naming a provider is for reproducibility and comparison.

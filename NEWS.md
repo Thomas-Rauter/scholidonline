@@ -33,6 +33,19 @@
 - Fixed requests without a timeout, so a stalled connection could hang the
   call. A request now fails after 60 seconds and gives `NA` with a warning.
 
+- Fixed `id_links()` aborting in auto mode when one element's type has no
+  link discovery, as in `id_links(c("31452104", "P12345"))`. Such elements
+  now give no rows. With an explicit `type`, such as `type = "uniprot"`, it
+  is still an error.
+
+- Fixed input that mixes types never being batched, so that a column of
+  1,000 PMIDs and 1,000 PMCIDs cost 2,000 requests. Each type's identifiers
+  now go to their service together, in batch requests where it accepts
+  them: 10 requests for that column. Mixed input also took a different code
+  path from input of one type, with different results: `id_metadata()`
+  returned a row with `provider = "ncbi"` for PMIDs and PMCIDs that don't
+  exist, such as `99999999`, when they came with other types.
+
 ## New features
 
 - Added `from = "auto"` to `id_convert()`. It infers the source type like
@@ -50,6 +63,16 @@
 - Added a User-Agent to every request, such as
   `scholidonline/0.3.0 (+https://thomas-rauter.github.io/scholidonline/)`,
   so that the services can tell which client sends them requests.
+
+- Looked up each distinct identifier once per call. An identifier that
+  appears more than once in `x`, also in different forms such as
+  `pubmed:23193287` and `23193287`, costs one lookup.
+
+## Internal improvements
+
+- Sped up reading the input by normalizing each type's identifiers
+  together instead of one at a time. Preparing 9,000 identifiers now takes
+  about 0.1 seconds instead of 5.
 
 ## Dependencies
 

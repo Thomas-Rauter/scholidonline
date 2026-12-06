@@ -48,6 +48,10 @@ id_exists <- function(
     type     = type,
     provider = provider
   )
+  .scholidonline_check_type_operation(
+    type = type,
+    operation = "exists"
+  )
   .scholidonline_check_quiet(quiet)
   
   out <- rep(

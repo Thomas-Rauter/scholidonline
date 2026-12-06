@@ -37,18 +37,23 @@ The exported `id_exists()`, `id_metadata()` and `id_links()` (one identifier
 in, one answer out) and `id_convert()` (identifier and target type in)
 validate their arguments and then call `.scholidonline_prepare_inputs()`
 (`R/input_validation.R`). It detects types with scholid when the type is
-`"auto"`, normalizes every value with `scholid::normalize_scholid()`, and
-marks which elements are usable. The usable ones go to an engine:
-`.scholidonline_run_unary()` (`R/engine_unary.R`) or
-`.scholidonline_run_binary()` (`R/engine_binary.R`).
+`"auto"`, normalizes each type's values with
+`scholid::normalize_scholid()`, and marks which elements are usable. The
+usable ones go to the engine, `.scholidonline_run()` in `R/engine.R`, through
+`.scholidonline_run_unary()` or, for `id_convert()`,
+`.scholidonline_run_binary()`.
 
-The engines look the operation up in `.scholidonline_registry()`, which
-`R/registry.R` builds once from `.scholidonline_registry_spec`, and dispatch
-by **name**: the registry derives a dispatcher name such as `.exists_doi`
-from the operation and type, and `.scholidonline_get_dispatcher()`
-(`R/engine_helpers.R`) finds it with `get0()`. If all elements share one type
-and a function named `<dispatcher>_batch` exists, the engine calls that once
-for the whole vector; otherwise it calls the dispatcher once per element.
+The engine keeps one copy of each distinct identifier and groups the copies
+by type. For each type it looks the operation up in
+`.scholidonline_registry()`, which `R/registry.R` builds once from
+`.scholidonline_registry_spec`, and dispatches by **name**: the registry
+derives a dispatcher name such as `.exists_doi` from the operation and type,
+and `.scholidonline_get_dispatcher()` (`R/engine_helpers.R`) finds it with
+`get0()`. If a function named `<dispatcher>_batch` exists, the engine calls
+it once with the type's whole group; otherwise, or if it returns `NULL` for
+the provider, it calls the dispatcher once per identifier. Then it copies
+each result back to every element it belongs to.
+
 Dispatchers (`R/dispatchers_*.R`) resolve `provider = "auto"` and call
 provider functions (`R/providers_*.R`, helpers in `R/provider_*_helpers.R`)
 named `.<operation>_<type>_<provider>`, such as `.exists_doi_crossref` (a `.`
@@ -65,8 +70,12 @@ wrappers in `R/http-wrappers.R`. Consequences:
   lists needs a provider function of that name. `test-registry-offline.R`
   checks both ways that the registry and these functions agree, so a
   renamed, missing or unregistered one fails there, not at run time.
-- Adding a `<dispatcher>_batch` function changes which code path runs. The
-  batch path and the per-element path must give the same results.
+- An element's result must not depend on what else is in the vector.
+  `test-engine-offline.R` checks that for every registry entry with fake
+  dispatchers, and `test-mixed_input-offline.R` through the exported
+  functions against fake services.
+- Adding a `<dispatcher>_batch` function makes it the path for every
+  identifier of that type, single ones included.
 - A request sent any other way misses the throttle, the User-Agent and the
   timeout. `test-http_helpers-offline.R` sends a request for every provider
   and operation in the registry and checks all three.
@@ -75,9 +84,7 @@ wrappers in `R/http-wrappers.R`. Consequences:
   mocked that way, and its offline tests fail at the network guard (see
   "Invariants").
 
-The 0.3.0 cycle replaces the two engines with one engine (see "Road to 1.0"
-in `CONTEXT.md`). Whoever changes this structure updates this section in the
-same change.
+Whoever changes this structure updates this section in the same change.
 
 ## Commands
 

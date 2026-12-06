@@ -310,3 +310,36 @@ testthat::test_that(
     )
   }
 )
+
+testthat::test_that(
+  ".scholidonline_as_list_scalar() accepts NULL, data.frame, scalar list", {
+  testthat::expect_equal(
+    .scholidonline_as_list_scalar(NULL),
+    data.frame()
+  )
+  
+  df <- data.frame(a = 1, stringsAsFactors = FALSE)
+  testthat::expect_identical(
+    .scholidonline_as_list_scalar(df),
+    df
+  )
+  
+  lst <- list(a = 1)
+  testthat::expect_identical(
+    .scholidonline_as_list_scalar(lst),
+    lst
+  )
+})
+
+
+testthat::test_that(".scholidonline_as_list_scalar() rejects invalid inputs", {
+  testthat::expect_error(
+    .scholidonline_as_list_scalar(list(a = 1, b = 2)),
+    "`x` must be a data.frame, NULL, or a scalar list object\\."
+  )
+  
+  testthat::expect_error(
+    .scholidonline_as_list_scalar("abc"),
+    "`x` must be a data.frame, NULL, or a scalar list object\\."
+  )
+})

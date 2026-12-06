@@ -76,6 +76,10 @@ id_metadata <- function(
     type = type,
     provider = provider
   )
+  .scholidonline_check_type_operation(
+    type = type,
+    operation = "meta"
+  )
   .scholidonline_check_quiet(quiet)
   
   prepared <- .scholidonline_prepare_inputs(

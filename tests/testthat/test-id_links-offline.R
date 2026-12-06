@@ -323,10 +323,7 @@ testthat::test_that(
     
     testthat::local_mocked_bindings(
       normalize_scholid = function(x, type) {
-        if (identical(x, "bad")) {
-          return(NA_character_)
-        }
-        paste0("norm_", x)
+        ifelse(x == "bad", NA_character_, paste0("norm_", x))
       },
       .package = "scholid"
     )
