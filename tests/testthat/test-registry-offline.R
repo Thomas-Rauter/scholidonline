@@ -270,3 +270,114 @@ testthat::test_that(
     )
   }
 )
+
+
+testthat::test_that(
+  ".scholidonline_build_registry() adds auto, defaults and dispatchers",
+  {
+    spec <- list(
+      pmid = list(
+        exists = c("ncbi", "epmc"),
+        convert = list(
+          doi = "ncbi"
+        )
+      ),
+      doi = list(
+        meta = c("crossref", "doi.org")
+      )
+    )
+
+    out <- scholidonline:::.scholidonline_build_registry(spec = spec)
+
+    testthat::expect_identical(
+      out,
+      list(
+        doi = list(
+          meta = list(
+            providers = c("auto", "crossref", "doi.org"),
+            default_provider = "crossref",
+            dispatcher = ".meta_doi"
+          ),
+          convert = list()
+        ),
+        pmid = list(
+          exists = list(
+            providers = c("auto", "ncbi", "epmc"),
+            default_provider = "ncbi",
+            dispatcher = ".exists_pmid"
+          ),
+          convert = list(
+            doi = list(
+              providers = c("auto", "ncbi"),
+              default_provider = "ncbi",
+              dispatcher = ".convert_pmid_to_doi"
+            )
+          )
+        )
+      )
+    )
+  }
+)
+
+
+testthat::test_that(
+  "registry names match the dispatcher and provider functions both ways",
+  {
+    # A dispatcher is .<operation>_<type> or .convert_<from>_to_<to>; its
+    # providers are <dispatcher>_<provider>, with "." written as "_".
+    ns <- asNamespace("scholidonline")
+    reg <- scholidonline:::.scholidonline_registry()
+
+    is_function <- function(name) {
+      exists(name, envir = ns, mode = "function", inherits = FALSE)
+    }
+
+    blocks <- unlist(
+      lapply(reg, function(entry) {
+        c(entry[setdiff(names(entry), "convert")], entry$convert)
+      }),
+      recursive = FALSE
+    )
+
+    registered <- unlist(
+      lapply(blocks, function(block) {
+        providers <- setdiff(block$providers, "auto")
+        c(
+          block$dispatcher,
+          paste0(
+            block$dispatcher,
+            "_",
+            gsub(".", "_", providers, fixed = TRUE)
+          )
+        )
+      }),
+      use.names = FALSE
+    )
+
+    # Every registered name is implemented.
+    testthat::expect_identical(
+      registered[!vapply(registered, is_function, logical(1))],
+      character()
+    )
+
+    # Every function named like a dispatcher or provider is registered.
+    types <- scholidonline_types()
+    dispatchers <- c(
+      outer(c(".exists_", ".links_", ".meta_"), types, paste0),
+      outer(paste0(".convert_", types, "_to_"), types, paste0)
+    )
+    providers <- gsub(
+      ".",
+      "_",
+      scholidonline:::.scholidonline_providers(),
+      fixed = TRUE
+    )
+    candidates <- c(
+      dispatchers,
+      outer(paste0(dispatchers, "_"), providers, paste0)
+    )
+    found <- candidates[vapply(candidates, is_function, logical(1))]
+
+    testthat::expect_identical(setdiff(found, registered), character())
+  }
+)

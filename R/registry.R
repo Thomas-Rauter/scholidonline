@@ -1,18 +1,100 @@
 # scholidonline identifier registry
 #
-# @description
-# Internal registry defining the identifier types supported by the
-# scholidonline package and their associated metadata.
-#
-# The registry is the single source of truth for identifier capabilities,
-# including:
-# - existence-check providers
-# - default providers
-# - supported identifier conversions
-# - conversion providers
-#
-# Helper functions in this file expose registry metadata used by the
-# exported front-end functions (e.g. `id_exists()`, `id_convert()`).
+# Which identifier types the package supports, which operations each type
+# has, and which providers serve each operation. Edit
+# `.scholidonline_registry_spec`; the registry is derived from it once, when
+# the package is built (see the end of this file).
+
+
+#' Registry specification
+#'
+#' @description
+#' Declares each supported identifier type, its operations and their
+#' providers. `.scholidonline_build_registry()` derives everything else.
+#'
+#' Each element is named by type and lists operations. `exists`, `links` and
+#' `meta` give the providers of that operation; `convert` is a named list
+#' giving the providers for each target type. The first provider is the
+#' default for `provider = "auto"`. Leave out `"auto"` and the dispatcher
+#' names, which the builder adds.
+#'
+#' @noRd
+.scholidonline_registry_spec <- list(
+  arxiv = list(
+    exists = "arxiv",
+    links = "arxiv",
+    meta = "arxiv"
+  ),
+  assembly = list(
+    exists = "ncbi",
+    meta = "ncbi"
+  ),
+  bioproject = list(
+    exists = "ncbi",
+    meta = "ncbi"
+  ),
+  doi = list(
+    exists = c("doi.org", "crossref"),
+    links = "crossref",
+    meta = c("crossref", "doi.org"),
+    convert = list(
+      pmid = c("ncbi", "epmc"),
+      pmcid = c("ncbi", "epmc")
+    )
+  ),
+  geo = list(
+    exists = "ncbi",
+    meta = "ncbi"
+  ),
+  openalex = list(
+    exists = "openalex",
+    links = "openalex",
+    meta = "openalex",
+    convert = list(
+      doi = "openalex",
+      pmid = "openalex"
+    )
+  ),
+  orcid = list(
+    exists = "orcid",
+    links = "orcid",
+    meta = "orcid"
+  ),
+  pmcid = list(
+    exists = c("ncbi", "epmc"),
+    links = c("ncbi", "epmc"),
+    meta = c("ncbi", "epmc"),
+    convert = list(
+      pmid = c("ncbi", "epmc"),
+      doi = c("ncbi", "epmc")
+    )
+  ),
+  pmid = list(
+    exists = c("ncbi", "epmc"),
+    links = c("ncbi", "epmc"),
+    meta = c("ncbi", "epmc"),
+    convert = list(
+      doi = c("ncbi", "epmc"),
+      pmcid = c("ncbi", "epmc")
+    )
+  ),
+  refseq = list(
+    exists = "ncbi",
+    meta = "ncbi"
+  ),
+  ror = list(
+    exists = "ror",
+    meta = "ror"
+  ),
+  sra = list(
+    exists = "ncbi",
+    meta = "ncbi"
+  ),
+  uniprot = list(
+    exists = "uniprot",
+    meta = "uniprot"
+  )
+)
 
 
 #' Supported scholidonline identifier types
@@ -44,317 +126,29 @@ scholidonline_types <- function() {
 #' scholidonline registry
 #'
 #' @description
-#' Internal registry describing all supported scholarly identifier types,
-#' their capabilities, and provider-specific dispatch configuration.
-#'
-#' The registry is the central configuration object used by the
-#' scholidonline engine to:
-#'
-#' - determine which operations are supported for each identifier type
-#' - enumerate available providers for each operation
-#' - resolve default providers when `provider = "auto"`
-#' - dispatch to the correct implementation via dispatcher functions
-#'
-#' Each top-level entry corresponds to a single identifier type (e.g.
-#' `"doi"`, `"pmid"`, `"pmcid"`).
-#'
-#' For each identifier type, the following operation blocks may be defined:
-#'
-#' \itemize{
-#'   \item \code{exists}: check whether an identifier exists
-#'   \item \code{links}: retrieve external links
-#'   \item \code{meta}: retrieve metadata
-#'   \item \code{convert}: convert to other identifier types
-#' }
-#'
-#' Each operation block is a list containing:
-#'
-#' \itemize{
-#'   \item \code{providers}: character vector of supported providers
-#'   \item \code{default_provider}: default provider used when
-#'     \code{provider = "auto"}
-#'   \item \code{dispatcher}: name of the dispatcher function implementing
-#'     the operation
-#' }
-#'
-#' The \code{convert} block is itself a named list, where each element
-#' corresponds to a target identifier type and defines the conversion
-#' capabilities for that pair.
-#'
-#' This registry is consumed by both the unary and binary dispatch engines
-#' (e.g. \code{.scholidonline_run_unary()} and
-#' \code{.scholidonline_run_binary()}).
+#' Internal accessor for the registry, which the engines,
+#' `scholidonline_types()` and `scholidonline_capabilities()` read. The
+#' registry is built from `.scholidonline_registry_spec` once, when the
+#' package is built. Tests substitute a registry by mocking this function.
 #'
 #' @return
-#' A named list representing the scholidonline registry. The list is ordered
-#' alphabetically by identifier type.
+#' A named list with one element per identifier type, ordered alphabetically.
+#' Each element holds an operation block for each of `exists`, `links` and
+#' `meta` that the type supports, and `convert`, a named list, possibly
+#' empty, with an operation block per target type. An operation block is a
+#' list of:
 #'
-#' @details
-#' This function is internal and not intended to be called directly by users.
+#' \itemize{
+#'   \item \code{providers}: \code{"auto"} followed by the providers
+#'   \item \code{default_provider}: the provider used when
+#'     \code{provider = "auto"}
+#'   \item \code{dispatcher}: the name of the dispatcher function,
+#'     \code{.<operation>_<type>} or \code{.convert_<from>_to_<to>}
+#' }
 #'
 #' @noRd
 .scholidonline_registry <- function() {
-  reg <- list(
-    
-    assembly = list(
-      exists = list(
-        providers = c("auto", "ncbi"),
-        default_provider = "ncbi",
-        dispatcher = ".exists_assembly"
-      ),
-      meta = list(
-        providers = c("auto", "ncbi"),
-        default_provider = "ncbi",
-        dispatcher = ".meta_assembly"
-      ),
-      convert = list()
-    ),
-
-    arxiv = list(
-      exists = list(
-        providers = c("auto", "arxiv"),
-        default_provider = "arxiv",
-        dispatcher = ".exists_arxiv"
-      ),
-      links = list(
-        providers = c("auto", "arxiv"),
-        default_provider = "arxiv",
-        dispatcher = ".links_arxiv"
-      ),
-      meta = list(
-        providers = c("auto", "arxiv"),
-        default_provider = "arxiv",
-        dispatcher = ".meta_arxiv"
-      ),
-      convert = list()
-    ),
-    
-    bioproject = list(
-      exists = list(
-        providers = c("auto", "ncbi"),
-        default_provider = "ncbi",
-        dispatcher = ".exists_bioproject"
-      ),
-      meta = list(
-        providers = c("auto", "ncbi"),
-        default_provider = "ncbi",
-        dispatcher = ".meta_bioproject"
-      ),
-      convert = list()
-    ),
-
-    doi = list(
-      exists = list(
-        providers = c("auto", "doi.org", "crossref"),
-        default_provider = "doi.org",
-        dispatcher = ".exists_doi"
-      ),
-      links = list(
-        providers = c("auto", "crossref"),
-        default_provider = "crossref",
-        dispatcher = ".links_doi"
-      ),
-      meta = list(
-        providers = c("auto", "crossref", "doi.org"),
-        default_provider = "crossref",
-        dispatcher = ".meta_doi"
-      ),
-      convert = list(
-        pmid = list(
-          providers = c("auto", "ncbi", "epmc"),
-          default_provider = "ncbi",
-          dispatcher = ".convert_doi_to_pmid"
-        ),
-        pmcid = list(
-          providers = c("auto", "ncbi", "epmc"),
-          default_provider = "ncbi",
-          dispatcher = ".convert_doi_to_pmcid"
-        )
-      )
-    ),
-
-    geo = list(
-      exists = list(
-        providers = c("auto", "ncbi"),
-        default_provider = "ncbi",
-        dispatcher = ".exists_geo"
-      ),
-      meta = list(
-        providers = c("auto", "ncbi"),
-        default_provider = "ncbi",
-        dispatcher = ".meta_geo"
-      ),
-      convert = list()
-    ),
-    
-    orcid = list(
-      exists = list(
-        providers = c("auto", "orcid"),
-        default_provider = "orcid",
-        dispatcher = ".exists_orcid"
-      ),
-      links = list(
-        providers = c("auto", "orcid"),
-        default_provider = "orcid",
-        dispatcher = ".links_orcid"
-      ),
-      meta = list(
-        providers = c("auto", "orcid"),
-        default_provider = "orcid",
-        dispatcher = ".meta_orcid"
-      ),
-      convert = list()
-    ),
-
-    openalex = list(
-      exists = list(
-        providers = c("auto", "openalex"),
-        default_provider = "openalex",
-        dispatcher = ".exists_openalex"
-      ),
-      links = list(
-        providers = c("auto", "openalex"),
-        default_provider = "openalex",
-        dispatcher = ".links_openalex"
-      ),
-      meta = list(
-        providers = c("auto", "openalex"),
-        default_provider = "openalex",
-        dispatcher = ".meta_openalex"
-      ),
-      convert = list(
-        doi = list(
-          providers = c("auto", "openalex"),
-          default_provider = "openalex",
-          dispatcher = ".convert_openalex_to_doi"
-        ),
-        pmid = list(
-          providers = c("auto", "openalex"),
-          default_provider = "openalex",
-          dispatcher = ".convert_openalex_to_pmid"
-        )
-      )
-    ),
-    
-    pmcid = list(
-      exists = list(
-        providers = c("auto", "ncbi", "epmc"),
-        default_provider = "ncbi",
-        dispatcher = ".exists_pmcid"
-      ),
-      links = list(
-        providers = c("auto", "ncbi", "epmc"),
-        default_provider = "ncbi",
-        dispatcher = ".links_pmcid"
-      ),
-      meta = list(
-        providers = c("auto", "ncbi", "epmc"),
-        default_provider = "ncbi",
-        dispatcher = ".meta_pmcid"
-      ),
-      convert = list(
-        pmid = list(
-          providers = c("auto", "ncbi", "epmc"),
-          default_provider = "ncbi",
-          dispatcher = ".convert_pmcid_to_pmid"
-        ),
-        doi = list(
-          providers = c("auto", "ncbi", "epmc"),
-          default_provider = "ncbi",
-          dispatcher = ".convert_pmcid_to_doi"
-        )
-      )
-    ),
-    
-    pmid = list(
-      exists = list(
-        providers = c("auto", "ncbi", "epmc"),
-        default_provider = "ncbi",
-        dispatcher = ".exists_pmid"
-      ),
-      links = list(
-        providers = c("auto", "ncbi", "epmc"),
-        default_provider = "ncbi",
-        dispatcher = ".links_pmid"
-      ),
-      meta = list(
-        providers = c("auto", "ncbi", "epmc"),
-        default_provider = "ncbi",
-        dispatcher = ".meta_pmid"
-      ),
-      convert = list(
-        doi = list(
-          providers = c("auto", "ncbi", "epmc"),
-          default_provider = "ncbi",
-          dispatcher = ".convert_pmid_to_doi"
-        ),
-        pmcid = list(
-          providers = c("auto", "ncbi", "epmc"),
-          default_provider = "ncbi",
-          dispatcher = ".convert_pmid_to_pmcid"
-        )
-      )
-    ),
-
-    refseq = list(
-      exists = list(
-        providers = c("auto", "ncbi"),
-        default_provider = "ncbi",
-        dispatcher = ".exists_refseq"
-      ),
-      meta = list(
-        providers = c("auto", "ncbi"),
-        default_provider = "ncbi",
-        dispatcher = ".meta_refseq"
-      ),
-      convert = list()
-    ),
-
-    ror = list(
-      exists = list(
-        providers = c("auto", "ror"),
-        default_provider = "ror",
-        dispatcher = ".exists_ror"
-      ),
-      meta = list(
-        providers = c("auto", "ror"),
-        default_provider = "ror",
-        dispatcher = ".meta_ror"
-      ),
-      convert = list()
-    ),
-
-    sra = list(
-      exists = list(
-        providers = c("auto", "ncbi"),
-        default_provider = "ncbi",
-        dispatcher = ".exists_sra"
-      ),
-      meta = list(
-        providers = c("auto", "ncbi"),
-        default_provider = "ncbi",
-        dispatcher = ".meta_sra"
-      ),
-      convert = list()
-    ),
-
-    uniprot = list(
-      exists = list(
-        providers = c("auto", "uniprot"),
-        default_provider = "uniprot",
-        dispatcher = ".exists_uniprot"
-      ),
-      meta = list(
-        providers = c("auto", "uniprot"),
-        default_provider = "uniprot",
-        dispatcher = ".meta_uniprot"
-      ),
-      convert = list()
-    )
-    
-  )
-  
-  reg[order(names(reg))]
+  .scholidonline_registry_data
 }
 
 
@@ -475,3 +269,85 @@ scholidonline_types <- function() {
     choices = scholidonline_types()
   )
 }
+
+
+# Registry construction (runs once, when the package is built) -----------------
+
+
+#' Build the registry from its specification
+#'
+#' @description
+#' Internal helper that expands a registry specification into the registry
+#' that `.scholidonline_registry()` returns. It adds `"auto"` to each
+#' operation's providers, makes the first provider the default, derives the
+#' dispatcher names, gives every type a `convert` list, and sorts the types.
+#'
+#' @param spec A list in the form of `.scholidonline_registry_spec`.
+#'
+#' @return A registry, as described for `.scholidonline_registry()`.
+#'
+#' @noRd
+.scholidonline_build_registry <- function(
+    spec
+) {
+  reg <- lapply(
+    X = names(spec),
+    FUN = function(type) {
+      ops <- spec[[type]]
+      entry <- list()
+
+      for (op in setdiff(names(ops), "convert")) {
+        entry[[op]] <- .scholidonline_registry_block(
+          providers = ops[[op]],
+          dispatcher = paste0(".", op, "_", type)
+        )
+      }
+
+      targets <- names(ops$convert)
+      entry$convert <- lapply(
+        X = targets,
+        FUN = function(to) {
+          .scholidonline_registry_block(
+            providers = ops$convert[[to]],
+            dispatcher = paste0(".convert_", type, "_to_", to)
+          )
+        }
+      )
+      names(entry$convert) <- targets
+
+      entry
+    }
+  )
+  names(reg) <- names(spec)
+
+  reg[order(names(reg), method = "radix")]
+}
+
+
+#' Make one operation block of the registry
+#'
+#' @param providers A character vector of providers, the default first.
+#' @param dispatcher A single dispatcher function name.
+#'
+#' @return A list with `providers` (`"auto"` first), `default_provider` and
+#'   `dispatcher`.
+#'
+#' @noRd
+.scholidonline_registry_block <- function(
+    providers,
+    dispatcher
+) {
+  list(
+    providers = c("auto", providers),
+    default_provider = providers[[1L]],
+    dispatcher = dispatcher
+  )
+}
+
+
+#' The registry, built from `.scholidonline_registry_spec`
+#'
+#' @noRd
+.scholidonline_registry_data <- .scholidonline_build_registry(
+  spec = .scholidonline_registry_spec
+)

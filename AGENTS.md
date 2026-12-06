@@ -19,7 +19,7 @@ message (format under "Git and releases").
 
 | Question | Home |
 |---|---|
-| Which types, operations, providers and default providers exist | `.scholidonline_registry()` in `R/registry.R`; `scholidonline_types()` and `scholidonline_capabilities()` at runtime |
+| Which types, operations, providers and default providers exist | `.scholidonline_registry_spec` in `R/registry.R`; `scholidonline_types()` and `scholidonline_capabilities()` at runtime |
 | Identifier syntax: validation, normalization, type detection | the scholid package (`../scholid`, with its own `AGENTS.md`) |
 | Exported API, arguments, return shapes, NA contracts | roxygen blocks in `R/*.R` (rendered to `man/`) |
 | User workflows, provider selection, scope | `vignettes/get_started.Rmd` |
@@ -42,22 +42,25 @@ marks which elements are usable. The usable ones go to an engine:
 `.scholidonline_run_unary()` (`R/engine_unary.R`) or
 `.scholidonline_run_binary()` (`R/engine_binary.R`).
 
-The engines look the operation up in `.scholidonline_registry()` and dispatch
-by **name**: the registry gives a dispatcher name such as `.exists_doi`, and
-`.scholidonline_get_dispatcher()` (`R/engine_helpers.R`) finds it with
-`get0()`. If all elements share one type and a function named
-`<dispatcher>_batch` exists, the engine calls that once for the whole vector;
-otherwise it calls the dispatcher once per element. Dispatchers
-(`R/dispatchers_*.R`) resolve `provider = "auto"` and call provider functions
-(`R/providers_*.R`, helpers in `R/provider_*_helpers.R`) named
-`.<operation>_<type>_<provider>`, such as `.exists_doi_crossref`. Providers
-send requests through `R/http_helpers.R` or `.scholidonline_req_json()`
+The engines look the operation up in `.scholidonline_registry()`, which
+`R/registry.R` builds once from `.scholidonline_registry_spec`, and dispatch
+by **name**: the registry derives a dispatcher name such as `.exists_doi`
+from the operation and type, and `.scholidonline_get_dispatcher()`
+(`R/engine_helpers.R`) finds it with `get0()`. If all elements share one type
+and a function named `<dispatcher>_batch` exists, the engine calls that once
+for the whole vector; otherwise it calls the dispatcher once per element.
+Dispatchers (`R/dispatchers_*.R`) resolve `provider = "auto"` and call
+provider functions (`R/providers_*.R`, helpers in `R/provider_*_helpers.R`)
+named `.<operation>_<type>_<provider>`, such as `.exists_doi_crossref` (a `.`
+in a provider name becomes `_`, as in `.exists_doi_doi_org`). Providers send
+requests through `R/http_helpers.R` or `.scholidonline_req_json()`
 (`R/provider_helpers.R`), throttle with `R/rate_limit.R`, and reach httr2 only
 through the thin wrappers in `R/http-wrappers.R`. Consequences:
 
-- A dispatcher's name is its registration. Nothing tests that every name in
-  the registry exists, so a renamed dispatcher fails only at run time, with
-  "Missing implementation".
+- A dispatcher's name is its registration, and each provider the registry
+  lists needs a provider function of that name. `test-registry-offline.R`
+  checks both ways that the registry and these functions agree, so a
+  renamed, missing or unregistered one fails there, not at run time.
 - Adding a `<dispatcher>_batch` function changes which code path runs. The
   batch path and the per-element path must give the same results.
 - `R/http-wrappers.R` is the only file that calls httr2, and the offline
@@ -154,8 +157,8 @@ Check `CONTEXT.md` for types that were already considered. Commit `ccb8d85`
 (UniProt) is a reference implementation (`git show --stat ccb8d85`). Touch,
 in order:
 
-1. The registry entry in `.scholidonline_registry()`: the operations, their
-   providers (with `"auto"`), the default provider, and the dispatcher name.
+1. The type's entry in `.scholidonline_registry_spec` (`R/registry.R`): its
+   operations and their providers, the default first.
 2. The dispatchers in `R/dispatchers_*.R`, and the provider functions in
    `R/providers_<provider>.R` with their helpers in
    `R/provider_<provider>_helpers.R`.

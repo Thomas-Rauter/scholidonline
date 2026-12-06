@@ -39,9 +39,10 @@ whatever `scholidonline_capabilities()` returns, and the user-facing tour is
 - **Polite by default.** The services are public infrastructure that
   rate-limits and blocks clients. Batching and throttling are on by default;
   the reasons are in `vignettes/batching_and_throttling.Rmd`.
-- **One registry.** `.scholidonline_registry()` is the single source of truth
-  for types, operations and providers. `scholidonline_capabilities()` reads
-  it, and the engines dispatch by the names it gives.
+- **One registry.** `.scholidonline_registry_spec` is the single source of
+  truth for types, operations and providers. The registry is built from it
+  once, when the package is built; `scholidonline_capabilities()` reads it,
+  and the engines dispatch by the function names it derives.
 - **`"auto"` by default.** Most users don't know which service answers a
   question best, so `provider = "auto"` chooses, sometimes falling back to a
   second service. Naming a provider is for reproducibility and comparison.
