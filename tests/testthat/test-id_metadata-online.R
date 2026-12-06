@@ -204,3 +204,16 @@ testthat::test_that("id_metadata() supports field selection online", {
   testthat::expect_false(is.na(out$doi))
   testthat::expect_false(is.na(out$provider))
 })
+
+testthat::test_that(
+  "id_metadata() gets a DataCite DOI's metadata from doi.org online (F2)",
+  {
+    skip_if_no_internet_for_live_tests()
+
+    out <- id_metadata("10.48550/arXiv.2101.00001", quiet = TRUE)
+
+    testthat::expect_identical(out$provider, "doi.org")
+    testthat::expect_identical(out$year, 2021L)
+    testthat::expect_match(out$title, "bandits multi-bras", fixed = TRUE)
+  }
+)

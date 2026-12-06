@@ -9,37 +9,6 @@ scalar_check_bindings <- function() {
 
 
 testthat::test_that(
-  ".exists_geo() uses ncbi provider for auto",
-  {
-    do.call(
-      testthat::local_mocked_bindings,
-      scalar_check_bindings()
-    )
-
-    do.call(
-      testthat::local_mocked_bindings,
-      list(
-        .exists_geo_ncbi = function(x, ..., quiet = FALSE) {
-          testthat::expect_identical(x, "GSE2553")
-          testthat::expect_true(quiet)
-          TRUE
-        },
-        .package = "scholidonline"
-      )
-    )
-
-    testthat::expect_true(
-      .exists_geo(
-        x = "GSE2553",
-        provider = "auto",
-        quiet = TRUE
-      )
-    )
-  }
-)
-
-
-testthat::test_that(
   ".exists_geo() errors on unknown provider",
   {
     do.call(

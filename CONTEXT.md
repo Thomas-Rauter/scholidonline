@@ -44,8 +44,14 @@ whatever `scholidonline_capabilities()` returns, and the user-facing tour is
   once, when the package is built; `scholidonline_capabilities()` reads it,
   and the engine dispatches by the function names it derives.
 - **`"auto"` by default.** Most users don't know which service answers a
-  question best, so `provider = "auto"` chooses, sometimes falling back to a
-  second service. Naming a provider is for reproducibility and comparison.
+  question best, so `provider = "auto"` tries the providers the registry
+  lists for it, in order, and gives an identifier to the next one only if
+  the previous one had no answer for it. "Not found" counts as no answer,
+  because services cover different records: the NCBI ID converter knows only
+  PMC articles, Crossref only its own DOIs. For existence, `FALSE` is an
+  answer and ends the search, so a provider that knows only part of the
+  records stays out of the chain, as Crossref does for DOIs. Naming a
+  provider is for reproducibility and comparison.
 
 ## Road to 1.0
 

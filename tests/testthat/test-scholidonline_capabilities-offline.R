@@ -6,7 +6,10 @@ testthat::test_that("scholidonline_capabilities returns registry summary", {
   
   testthat::expect_equal(
     names(out),
-    c("type", "operation", "target", "providers", "default_provider")
+    c(
+      "type", "operation", "target", "providers", "default_provider",
+      "auto_providers"
+    )
   )
   
   testthat::expect_true(all(
@@ -28,6 +31,11 @@ testthat::test_that("scholidonline_capabilities returns registry summary", {
     !is.na(out$providers) & nzchar(out$providers)
   ))
   
+  testthat::expect_identical(
+    sub(",.*$", "", out$auto_providers),
+    out$default_provider
+  )
+  
   testthat::expect_true(all(
     is.na(out$target[out$operation != "convert"])
   ))
@@ -43,6 +51,7 @@ testthat::test_that("scholidonline_capabilities returns registry summary", {
   
   testthat::expect_equal(nrow(pmid_convert), 1L)
   testthat::expect_equal(pmid_convert$default_provider, "ncbi")
+  testthat::expect_equal(pmid_convert$auto_providers, "ncbi, epmc")
   testthat::expect_match(pmid_convert$providers, "ncbi")
   testthat::expect_match(pmid_convert$providers, "epmc")
   
@@ -53,4 +62,13 @@ testthat::test_that("scholidonline_capabilities returns registry summary", {
   
   testthat::expect_equal(nrow(doi_meta), 1L)
   testthat::expect_equal(doi_meta$default_provider, "crossref")
+  testthat::expect_equal(doi_meta$auto_providers, "crossref, doi.org")
+  
+  doi_exists <- subset(
+    out,
+    type == "doi" & operation == "exists"
+  )
+  
+  testthat::expect_equal(doi_exists$providers, "auto, doi.org, crossref")
+  testthat::expect_equal(doi_exists$auto_providers, "doi.org")
 })

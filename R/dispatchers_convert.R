@@ -30,10 +30,6 @@
 ) {
   .scholidonline_check_scalar_chr(x)
 
-  if (identical(provider, "auto")) {
-    provider <- "openalex"
-  }
-
   switch(
     provider,
     openalex = .convert_openalex_to_doi_openalex(
@@ -75,10 +71,6 @@
 ) {
   .scholidonline_check_scalar_chr(x)
 
-  if (identical(provider, "auto")) {
-    provider <- "openalex"
-  }
-
   switch(
     provider,
     openalex = .convert_openalex_to_pmid_openalex(
@@ -98,9 +90,6 @@
 #'
 #' Provider-specific implementations live in helpers named
 #' `.convert_pmid_to_doi_<provider>()`.
-#'
-#' If `provider = "auto"`, the dispatcher first tries NCBI and falls back to
-#' Europe PMC if the NCBI result is `NA_character_`.
 #'
 #' @param x A single, normalized PMID string.
 #' @param from A single source identifier type string.
@@ -123,21 +112,6 @@
 ) {
   .scholidonline_check_scalar_chr(x)
   
-  if (identical(provider, "auto")) {
-    return(.dispatch_ncbi_epmc_auto(
-      x = x,
-      ncbi_fn = .convert_pmid_to_doi_ncbi,
-      epmc_fn = .convert_pmid_to_doi_epmc,
-      is_success = function(out) !is.na(out),
-      empty_value = NA_character_,
-      warn_message = paste(
-        "DOI for this PMID could not be determined via NCBI or Europe PMC."
-      ),
-      quiet = quiet,
-      ...
-    ))
-  }
-
   .dispatch_ncbi_epmc_provider(
     x = x,
     provider = provider,
@@ -180,15 +154,6 @@
     stop("`x` must be a character vector.", call. = FALSE)
   }
   
-  if (identical(provider, "auto")) {
-    return(.dispatch_convert_ncbi_epmc_auto_batch(
-      x = x,
-      ncbi_batch_fn = .convert_pmid_to_doi_ncbi_batch,
-      epmc_fn = .convert_pmid_to_doi_epmc,
-      ...
-    ))
-  }
-  
   switch(
     provider,
     ncbi = .convert_pmid_to_doi_ncbi_batch(
@@ -208,9 +173,6 @@
 #'
 #' Provider-specific implementations live in helpers named
 #' `.convert_doi_to_pmid_<provider>()`.
-#'
-#' If `provider = "auto"`, the dispatcher first tries NCBI and falls back to
-#' Europe PMC if the NCBI result is `NA_character_`.
 #'
 #' @param x A single, normalized DOI string.
 #' @param from A single source identifier type string.
@@ -233,21 +195,6 @@
 ) {
   .scholidonline_check_scalar_chr(x)
   
-  if (identical(provider, "auto")) {
-    return(.dispatch_ncbi_epmc_auto(
-      x = x,
-      ncbi_fn = .convert_doi_to_pmid_ncbi,
-      epmc_fn = .convert_doi_to_pmid_epmc,
-      is_success = function(out) !is.na(out),
-      empty_value = NA_character_,
-      warn_message = paste(
-        "PMID for this DOI could not be determined via NCBI or Europe PMC."
-      ),
-      quiet = quiet,
-      ...
-    ))
-  }
-
   .dispatch_ncbi_epmc_provider(
     x = x,
     provider = provider,
@@ -290,15 +237,6 @@
     stop("`x` must be a character vector.", call. = FALSE)
   }
   
-  if (identical(provider, "auto")) {
-    return(.dispatch_convert_ncbi_epmc_auto_batch(
-      x = x,
-      ncbi_batch_fn = .convert_doi_to_pmid_ncbi_batch,
-      epmc_fn = .convert_doi_to_pmid_epmc,
-      ...
-    ))
-  }
-  
   switch(
     provider,
     ncbi = .convert_doi_to_pmid_ncbi_batch(
@@ -318,9 +256,6 @@
 #'
 #' Provider-specific implementations live in helpers named
 #' `.convert_pmcid_to_pmid_<provider>()`.
-#'
-#' If `provider = "auto"`, the dispatcher first tries NCBI and falls back to
-#' Europe PMC if the NCBI result is `NA_character_`.
 #'
 #' @param x A single, normalized PMCID string.
 #' @param from A single source identifier type string.
@@ -343,21 +278,6 @@
 ) {
   .scholidonline_check_scalar_chr(x)
   
-  if (identical(provider, "auto")) {
-    return(.dispatch_ncbi_epmc_auto(
-      x = x,
-      ncbi_fn = .convert_pmcid_to_pmid_ncbi,
-      epmc_fn = .convert_pmcid_to_pmid_epmc,
-      is_success = function(out) !is.na(out),
-      empty_value = NA_character_,
-      warn_message = paste(
-        "PMID for this PMCID could not be determined via NCBI or Europe PMC."
-      ),
-      quiet = quiet,
-      ...
-    ))
-  }
-
   .dispatch_ncbi_epmc_provider(
     x = x,
     provider = provider,
@@ -380,9 +300,6 @@
 #' Provider-specific implementations live in helpers named
 #' `.convert_pmcid_to_doi_<provider>()`.
 #'
-#' If `provider = "auto"`, the dispatcher first tries NCBI and falls back to
-#' Europe PMC if the NCBI result is `NA_character_`.
-#'
 #' @param x A single, normalized PMCID string.
 #' @param from A single source identifier type string.
 #' @param to A single target identifier type string.
@@ -404,21 +321,6 @@
 ) {
   .scholidonline_check_scalar_chr(x)
   
-  if (identical(provider, "auto")) {
-    return(.dispatch_ncbi_epmc_auto(
-      x = x,
-      ncbi_fn = .convert_pmcid_to_doi_ncbi,
-      epmc_fn = .convert_pmcid_to_doi_epmc,
-      is_success = function(out) !is.na(out),
-      empty_value = NA_character_,
-      warn_message = paste(
-        "DOI for this PMCID could not be determined via NCBI or Europe PMC."
-      ),
-      quiet = quiet,
-      ...
-    ))
-  }
-
   .dispatch_ncbi_epmc_provider(
     x = x,
     provider = provider,
@@ -441,9 +343,6 @@
 #' Provider-specific implementations live in helpers named
 #' `.convert_pmid_to_pmcid_<provider>()`.
 #'
-#' If `provider = "auto"`, the dispatcher first tries NCBI and falls back to
-#' Europe PMC if the NCBI result is `NA_character_`.
-#'
 #' @param x A single, normalized PMID string.
 #' @param from A single source identifier type string.
 #' @param to A single target identifier type string.
@@ -465,21 +364,6 @@
 ) {
   .scholidonline_check_scalar_chr(x)
   
-  if (identical(provider, "auto")) {
-    return(.dispatch_ncbi_epmc_auto(
-      x = x,
-      ncbi_fn = .convert_pmid_to_pmcid_ncbi,
-      epmc_fn = .convert_pmid_to_pmcid_epmc,
-      is_success = function(out) !is.na(out),
-      empty_value = NA_character_,
-      warn_message = paste(
-        "PMCID for this PMID could not be determined via NCBI or Europe PMC."
-      ),
-      quiet = quiet,
-      ...
-    ))
-  }
-
   .dispatch_ncbi_epmc_provider(
     x = x,
     provider = provider,
@@ -502,9 +386,6 @@
 #' Provider-specific implementations live in helpers named
 #' `.convert_doi_to_pmcid_<provider>()`.
 #'
-#' If `provider = "auto"`, the dispatcher first tries NCBI and falls back to
-#' Europe PMC if the NCBI result is `NA_character_`.
-#'
 #' @param x A single, normalized DOI string.
 #' @param from A single source identifier type string.
 #' @param to A single target identifier type string.
@@ -526,21 +407,6 @@
 ) {
   .scholidonline_check_scalar_chr(x)
   
-  if (identical(provider, "auto")) {
-    return(.dispatch_ncbi_epmc_auto(
-      x = x,
-      ncbi_fn = .convert_doi_to_pmcid_ncbi,
-      epmc_fn = .convert_doi_to_pmcid_epmc,
-      is_success = function(out) !is.na(out),
-      empty_value = NA_character_,
-      warn_message = paste(
-        "PMCID for this DOI could not be determined via NCBI or Europe PMC."
-      ),
-      quiet = quiet,
-      ...
-    ))
-  }
-
   .dispatch_ncbi_epmc_provider(
     x = x,
     provider = provider,
@@ -583,15 +449,6 @@
     stop("`x` must be a character vector.", call. = FALSE)
   }
   
-  if (identical(provider, "auto")) {
-    return(.dispatch_convert_ncbi_epmc_auto_batch(
-      x = x,
-      ncbi_batch_fn = .convert_pmid_to_pmcid_ncbi_batch,
-      epmc_fn = .convert_pmid_to_pmcid_epmc,
-      ...
-    ))
-  }
-  
   switch(
     provider,
     ncbi = .convert_pmid_to_pmcid_ncbi_batch(
@@ -630,15 +487,6 @@
 ) {
   if (!is.character(x)) {
     stop("`x` must be a character vector.", call. = FALSE)
-  }
-  
-  if (identical(provider, "auto")) {
-    return(.dispatch_convert_ncbi_epmc_auto_batch(
-      x = x,
-      ncbi_batch_fn = .convert_pmcid_to_pmid_ncbi_batch,
-      epmc_fn = .convert_pmcid_to_pmid_epmc,
-      ...
-    ))
   }
   
   switch(
@@ -681,15 +529,6 @@
     stop("`x` must be a character vector.", call. = FALSE)
   }
   
-  if (identical(provider, "auto")) {
-    return(.dispatch_convert_ncbi_epmc_auto_batch(
-      x = x,
-      ncbi_batch_fn = .convert_pmcid_to_doi_ncbi_batch,
-      epmc_fn = .convert_pmcid_to_doi_epmc,
-      ...
-    ))
-  }
-  
   switch(
     provider,
     ncbi = .convert_pmcid_to_doi_ncbi_batch(
@@ -728,15 +567,6 @@
 ) {
   if (!is.character(x)) {
     stop("`x` must be a character vector.", call. = FALSE)
-  }
-  
-  if (identical(provider, "auto")) {
-    return(.dispatch_convert_ncbi_epmc_auto_batch(
-      x = x,
-      ncbi_batch_fn = .convert_doi_to_pmcid_ncbi_batch,
-      epmc_fn = .convert_doi_to_pmcid_epmc,
-      ...
-    ))
   }
   
   switch(

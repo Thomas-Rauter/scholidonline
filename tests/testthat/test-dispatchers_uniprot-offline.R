@@ -9,37 +9,6 @@ scalar_check_bindings <- function() {
 
 
 testthat::test_that(
-  ".exists_uniprot() uses uniprot provider for auto",
-  {
-    do.call(
-      testthat::local_mocked_bindings,
-      scalar_check_bindings()
-    )
-
-    do.call(
-      testthat::local_mocked_bindings,
-      list(
-        .exists_uniprot_uniprot = function(x, ..., quiet = FALSE) {
-          testthat::expect_identical(x, "P04637")
-          testthat::expect_true(quiet)
-          TRUE
-        },
-        .package = "scholidonline"
-      )
-    )
-
-    testthat::expect_true(
-      .exists_uniprot(
-        x = "P04637",
-        provider = "auto",
-        quiet = TRUE
-      )
-    )
-  }
-)
-
-
-testthat::test_that(
   ".exists_uniprot() errors on unknown provider",
   {
     do.call(

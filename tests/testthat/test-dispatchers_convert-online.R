@@ -30,7 +30,7 @@ testthat::test_that(
         x = pmid,
         from = "pmid",
         to = "doi",
-        provider = "auto",
+        provider = "ncbi",
         quiet = TRUE
       ),
       doi
@@ -41,7 +41,7 @@ testthat::test_that(
         x = doi,
         from = "doi",
         to = "pmid",
-        provider = "auto",
+        provider = "ncbi",
         quiet = TRUE
       ),
       pmid
@@ -52,7 +52,7 @@ testthat::test_that(
         x = pmcid,
         from = "pmcid",
         to = "pmid",
-        provider = "auto",
+        provider = "ncbi",
         quiet = TRUE
       ),
       pmid
@@ -63,7 +63,7 @@ testthat::test_that(
         x = pmcid,
         from = "pmcid",
         to = "doi",
-        provider = "auto",
+        provider = "ncbi",
         quiet = TRUE
       ),
       doi
@@ -74,7 +74,7 @@ testthat::test_that(
         x = pmid,
         from = "pmid",
         to = "pmcid",
-        provider = "auto",
+        provider = "ncbi",
         quiet = TRUE
       ),
       pmcid
@@ -85,7 +85,7 @@ testthat::test_that(
         x = doi,
         from = "doi",
         to = "pmcid",
-        provider = "auto",
+        provider = "ncbi",
         quiet = TRUE
       ),
       pmcid

@@ -7,8 +7,9 @@
 #' - which single-identifier operations are available
 #'   (`exists`, `links`, `meta`),
 #' - which identifier conversions are available,
-#' - which providers support each capability, and
-#' - which provider is used by default when `provider = "auto"`.
+#' - which providers support each capability,
+#' - which provider is used by default when `provider = "auto"`, and
+#' - which providers `provider = "auto"` tries, in order.
 #'
 #' This function is useful for discovering what scholidonline can do for a
 #' given identifier type or conversion pair.
@@ -25,6 +26,11 @@
 #'    capability
 #'   \item `default_provider`: default provider used when
 #'     `provider = "auto"`
+#'   \item `auto_providers`: comma-separated names of the providers that
+#'     `provider = "auto"` tries, in order. An identifier goes to the next
+#'     provider only if the previous one had no answer for it: `NA` from
+#'     [id_exists()] or [id_convert()], no metadata from [id_metadata()], or
+#'     no links from [id_links()].
 #' }
 #'
 #' @examples
@@ -56,6 +62,7 @@ scholidonline_capabilities <- function() {
         target = NA_character_,
         providers = paste(op_block$providers, collapse = ", "),
         default_provider = op_block$default_provider,
+        auto_providers = paste(op_block$auto, collapse = ", "),
         stringsAsFactors = FALSE
       )
     }
@@ -75,6 +82,7 @@ scholidonline_capabilities <- function() {
         target = target,
         providers = paste(conv_block$providers, collapse = ", "),
         default_provider = conv_block$default_provider,
+        auto_providers = paste(conv_block$auto, collapse = ", "),
         stringsAsFactors = FALSE
       )
     }

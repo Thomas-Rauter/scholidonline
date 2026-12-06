@@ -33,8 +33,11 @@
 #' @param type A single identifier type string, or `"auto"` to infer the type
 #'   for each element of `x`. See `scholidonline_types()` for supported values.
 #' @param provider A single provider string specifying which online service to
-#'   use. Use `"auto"` to use the default provider for the resolved identifier
-#'   type. In most cases, `"auto"` is appropriate.
+#'   use. Use `"auto"` to try the providers that
+#'   [scholidonline_capabilities()] lists in `auto_providers` for the
+#'   identifier type, in order: an identifier goes to the next provider only
+#'   if the previous one returned no metadata. In most cases, `"auto"` is
+#'   appropriate.
 #' @param fields An optional character vector naming the columns to return. If
 #'   `NULL`, all default columns are returned. Unknown field names are ignored.
 #' @param ... Reserved for future provider-specific arguments.

@@ -9,37 +9,6 @@ scalar_check_bindings <- function() {
 
 
 testthat::test_that(
-  ".exists_ror() uses ror provider for auto",
-  {
-    do.call(
-      testthat::local_mocked_bindings,
-      scalar_check_bindings()
-    )
-
-    do.call(
-      testthat::local_mocked_bindings,
-      list(
-        .exists_ror_ror = function(x, ..., quiet = FALSE) {
-          testthat::expect_identical(x, "01an7q238")
-          testthat::expect_true(quiet)
-          TRUE
-        },
-        .package = "scholidonline"
-      )
-    )
-
-    testthat::expect_true(
-      .exists_ror(
-        x = "01an7q238",
-        provider = "auto",
-        quiet = TRUE
-      )
-    )
-  }
-)
-
-
-testthat::test_that(
   ".exists_ror() errors on unknown provider",
   {
     do.call(

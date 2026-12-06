@@ -29,10 +29,6 @@
     x = x
   )
   
-  if (identical(provider, "auto")) {
-    provider <- "arxiv"
-  }
-  
   switch(
     provider,
     arxiv = .exists_arxiv_arxiv(
@@ -73,10 +69,6 @@
     stop("`x` must be a character vector.", call. = FALSE)
   }
   
-  if (identical(provider, "auto")) {
-    provider <- "arxiv"
-  }
-  
   switch(
     provider,
     arxiv = .exists_batch_as_list(
@@ -99,8 +91,6 @@
 #' Provider-specific implementations live in helpers named
 #' `.exists_doi_<provider>()`.
 #'
-#' If `provider = "auto"`, the dispatcher uses DOI.org.
-#'
 #' @param x A single, normalized DOI string.
 #' @param provider A single provider string.
 #' @param ... Passed to provider-specific implementations.
@@ -120,10 +110,6 @@
   .scholidonline_check_scalar_chr(
     x = x
   )
-  
-  if (identical(provider, "auto")) {
-    provider <- "doi.org"
-  }
   
   switch(
     provider,
@@ -171,10 +157,6 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
 
-  if (identical(provider, "auto")) {
-    provider <- "ncbi"
-  }
-
   switch(
     provider,
     ncbi = .exists_assembly_ncbi(
@@ -216,10 +198,6 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
 
-  if (identical(provider, "auto")) {
-    provider <- "ncbi"
-  }
-
   switch(
     provider,
     ncbi = .exists_bioproject_ncbi(
@@ -260,10 +238,6 @@
     quiet = FALSE
 ) {
   .scholidonline_check_scalar_chr(x = x)
-
-  if (identical(provider, "auto")) {
-    provider <- "ncbi"
-  }
 
   switch(
     provider,
@@ -309,10 +283,6 @@
     x = x
   )
   
-  if (identical(provider, "auto")) {
-    provider <- "orcid"
-  }
-  
   switch(
     provider,
     orcid = .exists_orcid_orcid(
@@ -353,10 +323,6 @@
     quiet = FALSE
 ) {
   .scholidonline_check_scalar_chr(x = x)
-
-  if (identical(provider, "auto")) {
-    provider <- "openalex"
-  }
 
   switch(
     provider,
@@ -399,10 +365,6 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
 
-  if (identical(provider, "auto")) {
-    provider <- "ncbi"
-  }
-
   switch(
     provider,
     ncbi = .exists_refseq_ncbi(
@@ -443,10 +405,6 @@
     quiet = FALSE
 ) {
   .scholidonline_check_scalar_chr(x = x)
-
-  if (identical(provider, "auto")) {
-    provider <- "ror"
-  }
 
   switch(
     provider,
@@ -489,10 +447,6 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
 
-  if (identical(provider, "auto")) {
-    provider <- "ncbi"
-  }
-
   switch(
     provider,
     ncbi = .exists_sra_ncbi(
@@ -534,10 +488,6 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
 
-  if (identical(provider, "auto")) {
-    provider <- "uniprot"
-  }
-
   switch(
     provider,
     uniprot = .exists_uniprot_uniprot(
@@ -562,9 +512,6 @@
 #' Provider-specific implementations live in helpers named
 #' `.exists_pmid_<provider>()`.
 #'
-#' If `provider = "auto"`, the dispatcher first tries NCBI and falls back to
-#' Europe PMC if the NCBI result is `NA`.
-#'
 #' @param x A single, normalized PMID string.
 #' @param provider A single provider string.
 #' @param ... Passed to provider-specific implementations.
@@ -585,22 +532,6 @@
     x = x
   )
   
-  if (identical(provider, "auto")) {
-    return(.dispatch_ncbi_epmc_auto(
-      x = x,
-      ncbi_fn = .exists_pmid_ncbi,
-      epmc_fn = .exists_pmid_epmc,
-      is_success = function(out) !is.na(out),
-      empty_value = NA,
-      warn_message = paste(
-        "PMID existence could not be determined via NCBI or Europe PMC."
-      ),
-      warn_style = "base",
-      quiet = quiet,
-      ...
-    ))
-  }
-
   .dispatch_ncbi_epmc_provider(
     x = x,
     provider = provider,
@@ -643,10 +574,6 @@
     stop("`x` must be a character vector.", call. = FALSE)
   }
   
-  if (identical(provider, "auto")) {
-    provider <- "ncbi"
-  }
-  
   switch(
     provider,
     ncbi = .exists_batch_as_list(
@@ -669,9 +596,6 @@
 #' Provider-specific implementations live in helpers named
 #' `.exists_pmcid_<provider>()`.
 #'
-#' If `provider = "auto"`, the dispatcher first tries NCBI and falls back to
-#' Europe PMC if the NCBI result is `NA`.
-#'
 #' @param x A single, normalized PMCID string.
 #' @param provider A single provider string.
 #' @param ... Passed to provider-specific implementations.
@@ -692,22 +616,6 @@
     x = x
   )
   
-  if (identical(provider, "auto")) {
-    return(.dispatch_ncbi_epmc_auto(
-      x = x,
-      ncbi_fn = .exists_pmcid_ncbi,
-      epmc_fn = .exists_pmcid_epmc,
-      is_success = function(out) !is.na(out),
-      empty_value = NA,
-      warn_message = paste(
-        "PMCID existence could not be determined via NCBI or Europe PMC."
-      ),
-      warn_style = "base",
-      quiet = quiet,
-      ...
-    ))
-  }
-
   .dispatch_ncbi_epmc_provider(
     x = x,
     provider = provider,
@@ -748,10 +656,6 @@
 ) {
   if (!is.character(x)) {
     stop("`x` must be a character vector.", call. = FALSE)
-  }
-  
-  if (identical(provider, "auto")) {
-    provider <- "ncbi"
   }
   
   switch(

@@ -23,8 +23,10 @@ id_convert(
 Use \code{NULL} or \code{"auto"} to infer the source type for each element of \code{x}.}
 
 \item{provider}{A single provider string specifying which online service to
-use for the conversion. Use \code{"auto"} to use the default provider for the
-requested conversion. In most cases, \code{"auto"} is appropriate.}
+use for the conversion. Use \code{"auto"} to try the providers that
+\code{\link[=scholidonline_capabilities]{scholidonline_capabilities()}} lists in \code{auto_providers} for the
+conversion, in order: an identifier goes to the next provider only if
+the previous one gave \code{NA}. In most cases, \code{"auto"} is appropriate.}
 
 \item{...}{Reserved for future provider-specific arguments.}
 

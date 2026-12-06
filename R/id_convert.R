@@ -16,8 +16,10 @@
 #' @param from A single source identifier type string, `"auto"`, or `NULL`.
 #'   Use `NULL` or `"auto"` to infer the source type for each element of `x`.
 #' @param provider A single provider string specifying which online service to
-#'   use for the conversion. Use `"auto"` to use the default provider for the
-#'   requested conversion. In most cases, `"auto"` is appropriate.
+#'   use for the conversion. Use `"auto"` to try the providers that
+#'   [scholidonline_capabilities()] lists in `auto_providers` for the
+#'   conversion, in order: an identifier goes to the next provider only if
+#'   the previous one gave `NA`. In most cases, `"auto"` is appropriate.
 #' @param ... Reserved for future provider-specific arguments.
 #' @param quiet A single logical value; if `TRUE`, suppress provider
 #'   warnings and messages where possible.

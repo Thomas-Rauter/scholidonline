@@ -46,6 +46,15 @@
   returned a row with `provider = "ncbi"` for PMIDs and PMCIDs that don't
   exist, such as `99999999`, when they came with other types.
 
+- Fixed `provider = "auto"` falling back to Europe PMC for PMIDs and PMCIDs
+  only when they came with identifiers of other types. A single identifier,
+  or a vector of one type, was sent to NCBI alone, so when NCBI failed,
+  `id_exists("23193287")` gave `NA` while
+  `id_exists(c("23193287", "PMC3531190"))` gave `TRUE TRUE`. Now every
+  identifier that NCBI has no answer for goes to Europe PMC, and a warning
+  comes only if Europe PMC fails too. Conversions now warn in that case as
+  well, unless `quiet = TRUE`.
+
 ## New features
 
 - Added `from = "auto"` to `id_convert()`. It infers the source type like
@@ -67,6 +76,14 @@
 - Looked up each distinct identifier once per call. An identifier that
   appears more than once in `x`, also in different forms such as
   `pubmed:23193287` and `23193287`, costs one lookup.
+
+- Added doi.org as a second source of DOI metadata. With
+  `provider = "auto"`, `id_metadata()` asks doi.org for DOIs that Crossref
+  has no record of, such as DataCite DOIs from Zenodo and arXiv
+  (`10.48550/arXiv.2101.00001`), which gave an empty row before.
+
+- Added the `auto_providers` column to `scholidonline_capabilities()`: the
+  providers that `provider = "auto"` tries, in order.
 
 ## Internal improvements
 

@@ -19,8 +19,10 @@ id_exists(
 for each element of \code{x}. See \code{scholidonline_types()} for supported values.}
 
 \item{provider}{A single provider string specifying which online service to
-use for the lookup. Use \code{"auto"} to use the default provider for the
-resolved identifier type. In most cases, \code{"auto"} is appropriate.}
+use for the lookup. Use \code{"auto"} to try the providers that
+\code{\link[=scholidonline_capabilities]{scholidonline_capabilities()}} lists in \code{auto_providers} for the
+identifier type, in order: an identifier goes to the next provider only
+if the previous one gave \code{NA}. In most cases, \code{"auto"} is appropriate.}
 
 \item{...}{Reserved for future provider-specific arguments.}
 

@@ -53,8 +53,8 @@
 #' Internal helper used by the engine to validate the provider argument
 #' against registry metadata.
 #'
-#' `"auto"` is preserved so that dispatchers can implement operation-specific
-#' fallback behavior.
+#' `"auto"` is returned as it is; the engine replaces it with the providers
+#' the registry lists for it.
 #'
 #' @param provider A single provider string or `"auto"`.
 #' @param meta A named list of operation metadata containing `providers`.

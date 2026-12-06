@@ -15,8 +15,13 @@
 #' Each element is named by type and lists operations. `exists`, `links` and
 #' `meta` give the providers of that operation; `convert` is a named list
 #' giving the providers for each target type. The first provider is the
-#' default for `provider = "auto"`. Leave out `"auto"` and the dispatcher
-#' names, which the builder adds.
+#' default. Leave out `"auto"` and the dispatcher names, which the builder
+#' adds.
+#'
+#' `provider = "auto"` tries the providers in order, and gives an identifier
+#' to the next one only if the previous one had no answer for it. Where
+#' only some of them may be tried, the operation is instead a list of
+#' `providers` and `auto`, the providers to try, starting with the default.
 #'
 #' @noRd
 .scholidonline_registry_spec <- list(
@@ -34,7 +39,12 @@
     meta = "ncbi"
   ),
   doi = list(
-    exists = c("doi.org", "crossref"),
+    # Crossref knows only the DOIs registered with it, so its "not found"
+    # can't stand in for doi.org's.
+    exists = list(
+      providers = c("doi.org", "crossref"),
+      auto = "doi.org"
+    ),
     links = "crossref",
     meta = c("crossref", "doi.org"),
     convert = list(
@@ -140,8 +150,10 @@ scholidonline_types <- function() {
 #'
 #' \itemize{
 #'   \item \code{providers}: \code{"auto"} followed by the providers
-#'   \item \code{default_provider}: the provider used when
-#'     \code{provider = "auto"}
+#'   \item \code{default_provider}: the first provider
+#'     \code{provider = "auto"} tries
+#'   \item \code{auto}: the providers \code{provider = "auto"} tries, in
+#'     order
 #'   \item \code{dispatcher}: the name of the dispatcher function,
 #'     \code{.<operation>_<type>} or \code{.convert_<from>_to_<to>}
 #' }
@@ -279,7 +291,8 @@ scholidonline_types <- function() {
 #' @description
 #' Internal helper that expands a registry specification into the registry
 #' that `.scholidonline_registry()` returns. It adds `"auto"` to each
-#' operation's providers, makes the first provider the default, derives the
+#' operation's providers, makes the first provider the default, takes the
+#' providers `"auto"` tries from `auto` or else all of them, derives the
 #' dispatcher names, gives every type a `convert` list, and sorts the types.
 #'
 #' @param spec A list in the form of `.scholidonline_registry_spec`.
@@ -298,7 +311,7 @@ scholidonline_types <- function() {
 
       for (op in setdiff(names(ops), "convert")) {
         entry[[op]] <- .scholidonline_registry_block(
-          providers = ops[[op]],
+          spec = ops[[op]],
           dispatcher = paste0(".", op, "_", type)
         )
       }
@@ -308,7 +321,7 @@ scholidonline_types <- function() {
         X = targets,
         FUN = function(to) {
           .scholidonline_registry_block(
-            providers = ops$convert[[to]],
+            spec = ops$convert[[to]],
             dispatcher = paste0(".convert_", type, "_to_", to)
           )
         }
@@ -326,20 +339,38 @@ scholidonline_types <- function() {
 
 #' Make one operation block of the registry
 #'
-#' @param providers A character vector of providers, the default first.
+#' @param spec The operation's specification: a character vector of
+#'   providers, the default first, or a list of `providers` and `auto`.
 #' @param dispatcher A single dispatcher function name.
 #'
-#' @return A list with `providers` (`"auto"` first), `default_provider` and
-#'   `dispatcher`.
+#' @return A list with `providers` (`"auto"` first), `default_provider`,
+#'   `auto` and `dispatcher`.
 #'
 #' @noRd
 .scholidonline_registry_block <- function(
-    providers,
+    spec,
     dispatcher
 ) {
+  providers <- if (is.list(spec)) spec$providers else spec
+  auto <- if (is.list(spec)) spec$auto else spec
+
+  if (
+    length(auto) == 0L ||
+    !all(auto %in% providers) ||
+    !identical(auto[[1L]], providers[[1L]])
+  ) {
+    rlang::abort(
+      paste0(
+        "The providers `auto` tries for `", dispatcher, "` must be some ",
+        "of its providers, starting with the default."
+      )
+    )
+  }
+
   list(
     providers = c("auto", providers),
     default_provider = providers[[1L]],
+    auto = auto,
     dispatcher = dispatcher
   )
 }

@@ -19,6 +19,11 @@ otherwise \code{NA}
 capability
 \item \code{default_provider}: default provider used when
 \code{provider = "auto"}
+\item \code{auto_providers}: comma-separated names of the providers that
+\code{provider = "auto"} tries, in order. An identifier goes to the next
+provider only if the previous one had no answer for it: \code{NA} from
+\code{\link[=id_exists]{id_exists()}} or \code{\link[=id_convert]{id_convert()}}, no metadata from \code{\link[=id_metadata]{id_metadata()}}, or
+no links from \code{\link[=id_links]{id_links()}}.
 }
 }
 \description{
@@ -29,8 +34,9 @@ The returned table describes, for each supported identifier type:
 \item which single-identifier operations are available
 (\code{exists}, \code{links}, \code{meta}),
 \item which identifier conversions are available,
-\item which providers support each capability, and
-\item which provider is used by default when \code{provider = "auto"}.
+\item which providers support each capability,
+\item which provider is used by default when \code{provider = "auto"}, and
+\item which providers \code{provider = "auto"} tries, in order.
 }
 
 This function is useful for discovering what scholidonline can do for a

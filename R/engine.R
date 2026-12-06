@@ -2,7 +2,9 @@
 #
 # It sends each distinct identifier once, groups the identifiers by type, and
 # gives each group to the type's batch dispatcher, or, where there is none,
-# to its dispatcher one identifier at a time. A result therefore doesn't
+# to its dispatcher one identifier at a time. With `provider = "auto"` it
+# tries the registry's providers for the operation in turn, each on the
+# identifiers the previous ones had no answer for. A result therefore doesn't
 # depend on what else is in the vector.
 
 
@@ -110,10 +112,9 @@
 #'    is sent;
 #' 4. runs each group: a type without the operation gets the empty result, a
 #'    conversion to the same type returns the identifiers, and otherwise the
-#'    group goes to the batch dispatcher `<dispatcher>_batch`, or, if there is
-#'    none or it returns `NULL` for this provider, to the dispatcher once per
-#'    identifier;
-#' 5. checks each result and copies it back to every element it belongs to.
+#'    group goes to its providers in turn (see
+#'    `.scholidonline_run_group()`);
+#' 5. copies each result back to every element it belongs to.
 #'
 #' @param x A character vector of normalized identifiers.
 #' @param type A character vector of identifier types, of length 1 or
@@ -229,8 +230,9 @@
 #' @description
 #' Looks the operation up in the registry for one type and checks `provider`
 #' against it, so that an unsupported provider aborts before any request is
-#' sent. A type without the operation, and a conversion to the same type, need
-#' no dispatcher.
+#' sent. `"auto"` becomes the providers the registry lists for it. A type
+#' without the operation, and a conversion to the same type, need no
+#' dispatcher.
 #'
 #' @param type A single identifier type string.
 #' @param operation A single operation string.
@@ -238,8 +240,9 @@
 #' @param provider A single provider string or `"auto"`.
 #'
 #' @return A list with `type`, `mode` (`"dispatch"`, `"unsupported"` or
-#'   `"identity"`), and for `"dispatch"` also `provider`, `dispatcher` (the
-#'   dispatcher's name) and `batch` (the batch dispatcher, or `NULL`).
+#'   `"identity"`), and for `"dispatch"` also `providers` (the providers to
+#'   try, in order), `dispatcher` (the dispatcher's name) and `batch` (the
+#'   batch dispatcher, or `NULL`).
 #'
 #' @noRd
 .scholidonline_plan_group <- function(
@@ -262,13 +265,15 @@
     return(list(type = type, mode = "unsupported"))
   }
 
+  provider <- .scholidonline_resolve_provider(
+    provider = provider,
+    meta = meta
+  )
+
   list(
     type = type,
     mode = "dispatch",
-    provider = .scholidonline_resolve_provider(
-      provider = provider,
-      meta = meta
-    ),
+    providers = if (identical(provider, "auto")) meta$auto else provider,
     dispatcher = meta$dispatcher,
     batch = .scholidonline_get_batch_dispatcher(meta = meta)
   )
@@ -276,6 +281,12 @@
 
 
 #' Run one type's group of distinct identifiers
+#'
+#' @description
+#' Gives the identifiers to the plan's providers in turn. Each provider gets
+#' the identifiers that the ones before it had no answer for (see
+#' `.scholidonline_has_answer()`). All but the last run quietly, so that a
+#' failure the next provider makes up for doesn't warn.
 #'
 #' @param x A character vector of distinct normalized identifiers of one
 #'   type.
@@ -302,10 +313,68 @@
     return(as.list(x))
   }
 
+  out <- rep(list(empty), length(x))
+
   if (identical(plan$mode, "unsupported")) {
-    return(rep(list(empty), length(x)))
+    return(out)
   }
 
+  todo <- seq_along(x)
+  n_providers <- length(plan$providers)
+
+  for (i in seq_len(n_providers)) {
+    out[todo] <- .scholidonline_run_provider(
+      x = x[todo],
+      plan = plan,
+      provider = plan$providers[[i]],
+      operation = operation,
+      to = to,
+      ...,
+      quiet = if (i < n_providers) TRUE else quiet
+    )
+
+    todo <- todo[!.scholidonline_has_answer(x = out[todo])]
+
+    if (length(todo) == 0L) {
+      break
+    }
+  }
+
+  out
+}
+
+
+# Level 4 function (functions called by level 3 functions) definitions ---------
+
+
+#' Run one provider on identifiers of one type
+#'
+#' @description
+#' Gives the identifiers to the batch dispatcher `<dispatcher>_batch`, or, if
+#' there is none or it returns `NULL` for this provider, to the dispatcher
+#' once per identifier.
+#'
+#' @param x A character vector of distinct normalized identifiers of one
+#'   type.
+#' @param plan The group's plan from `.scholidonline_plan_group()`.
+#' @param provider A single provider string.
+#' @param operation A single operation string.
+#' @param to For `"convert"`, the single target identifier type string.
+#' @param ... Passed to the dispatchers.
+#' @param quiet Logical flag passed to the dispatchers.
+#'
+#' @return A list with one checked result per element of `x`.
+#'
+#' @noRd
+.scholidonline_run_provider <- function(
+    x,
+    plan,
+    provider,
+    operation,
+    to,
+    ...,
+    quiet
+) {
   if (!is.null(plan$batch)) {
     res <- .scholidonline_call_dispatcher(
       fun = plan$batch,
@@ -313,7 +382,7 @@
       type = plan$type,
       operation = operation,
       to = to,
-      provider = plan$provider,
+      provider = provider,
       ...,
       quiet = quiet
     )
@@ -341,7 +410,7 @@
           type = plan$type,
           operation = operation,
           to = to,
-          provider = plan$provider,
+          provider = provider,
           ...,
           quiet = quiet
         ),
@@ -352,7 +421,34 @@
 }
 
 
-# Level 4 function (functions called by level 3 functions) definitions ---------
+#' Tell which results are answers
+#'
+#' @description
+#' A result is an answer unless it is `NA` (`exists`, `convert`) or a data
+#' frame without rows (`meta`, `links`). `FALSE` from `exists` is an answer:
+#' the service says the record doesn't exist.
+#'
+#' @param x A list of checked results of one operation.
+#'
+#' @return A logical vector, one value per element of `x`.
+#'
+#' @noRd
+.scholidonline_has_answer <- function(
+    x
+) {
+  vapply(
+    X = x,
+    FUN = function(value) {
+      if (is.data.frame(value)) {
+        return(nrow(value) > 0L)
+      }
+
+      !is.na(value)
+    },
+    FUN.VALUE = logical(1),
+    USE.NAMES = FALSE
+  )
+}
 
 
 #' Look an operation up in the registry
@@ -361,8 +457,9 @@
 #' @param operation A single operation string.
 #' @param to For `"convert"`, the single target identifier type string.
 #'
-#' @return The registry's operation block (`providers`, `default_provider`
-#'   and `dispatcher`), or `NULL` if the type doesn't support the operation.
+#' @return The registry's operation block (`providers`, `default_provider`,
+#'   `auto` and `dispatcher`), or `NULL` if the type doesn't support the
+#'   operation.
 #'
 #' @noRd
 .scholidonline_operation_meta <- function(
@@ -378,6 +475,9 @@
 
   entry[[operation]]
 }
+
+
+# Level 5 function (functions called by level 4 functions) definitions ---------
 
 
 #' Call a dispatcher with the arguments its operation takes

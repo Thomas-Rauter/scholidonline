@@ -283,6 +283,10 @@ testthat::test_that(
         )
       ),
       doi = list(
+        exists = list(
+          providers = c("doi.org", "crossref"),
+          auto = "doi.org"
+        ),
         meta = c("crossref", "doi.org")
       )
     )
@@ -293,9 +297,16 @@ testthat::test_that(
       out,
       list(
         doi = list(
+          exists = list(
+            providers = c("auto", "doi.org", "crossref"),
+            default_provider = "doi.org",
+            auto = "doi.org",
+            dispatcher = ".exists_doi"
+          ),
           meta = list(
             providers = c("auto", "crossref", "doi.org"),
             default_provider = "crossref",
+            auto = c("crossref", "doi.org"),
             dispatcher = ".meta_doi"
           ),
           convert = list()
@@ -304,18 +315,53 @@ testthat::test_that(
           exists = list(
             providers = c("auto", "ncbi", "epmc"),
             default_provider = "ncbi",
+            auto = c("ncbi", "epmc"),
             dispatcher = ".exists_pmid"
           ),
           convert = list(
             doi = list(
               providers = c("auto", "ncbi"),
               default_provider = "ncbi",
+              auto = "ncbi",
               dispatcher = ".convert_pmid_to_doi"
             )
           )
         )
       )
     )
+  }
+)
+
+
+testthat::test_that(
+  ".scholidonline_build_registry() rejects auto providers it can't use",
+  {
+    bad <- list(
+      c("doi.org", "nope"),
+      "crossref",
+      character()
+    )
+
+    for (auto in bad) {
+      spec <- list(
+        doi = list(
+          meta = list(
+            providers = c("doi.org", "crossref"),
+            auto = auto
+          )
+        )
+      )
+
+      testthat::expect_error(
+        scholidonline:::.scholidonline_build_registry(spec = spec),
+        paste(
+          "The providers `auto` tries for `.meta_doi` must be some of its",
+          "providers, starting with the default."
+        ),
+        fixed = TRUE,
+        info = paste(auto, collapse = ", ")
+      )
+    }
   }
 )
 

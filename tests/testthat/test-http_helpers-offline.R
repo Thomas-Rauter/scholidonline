@@ -448,7 +448,11 @@ testthat::test_that(
     )
 
     testthat::expect_warning(
-      out <- id_exists(c("23193287", "31452104"), type = "pmid"),
+      out <- id_exists(
+        c("23193287", "31452104"),
+        type = "pmid",
+        provider = "ncbi"
+      ),
       "NCBI request failed.",
       fixed = TRUE
     )
@@ -484,7 +488,11 @@ testthat::test_that(
     )
 
     testthat::expect_warning(
-      out <- id_exists(c("23193287", "31452104"), type = "pmid"),
+      out <- id_exists(
+        c("23193287", "31452104"),
+        type = "pmid",
+        provider = "ncbi"
+      ),
       "NCBI response could not be parsed as JSON.",
       fixed = TRUE
     )

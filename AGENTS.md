@@ -51,11 +51,16 @@ derives a dispatcher name such as `.exists_doi` from the operation and type,
 and `.scholidonline_get_dispatcher()` (`R/engine_helpers.R`) finds it with
 `get0()`. If a function named `<dispatcher>_batch` exists, the engine calls
 it once with the type's whole group; otherwise, or if it returns `NULL` for
-the provider, it calls the dispatcher once per identifier. Then it copies
-each result back to every element it belongs to.
+the provider, it calls the dispatcher once per identifier. With
+`provider = "auto"` it does this for each provider in the registry's `auto`
+list for the operation, in order, giving each the identifiers the previous
+ones had no answer for (`NA`, or a data frame without rows); all but the
+last run with `quiet = TRUE`. Then it copies each result back to every
+element it belongs to.
 
-Dispatchers (`R/dispatchers_*.R`) resolve `provider = "auto"` and call
-provider functions (`R/providers_*.R`, helpers in `R/provider_*_helpers.R`)
+Dispatchers (`R/dispatchers_*.R`) get one named provider, never `"auto"`,
+and call provider functions (`R/providers_*.R`, helpers in
+`R/provider_*_helpers.R`)
 named `.<operation>_<type>_<provider>`, such as `.exists_doi_crossref` (a `.`
 in a provider name becomes `_`, as in `.exists_doi_doi_org`). Providers build
 URLs with `.scholidonline_url()`, which percent-encodes every identifier, and
@@ -76,6 +81,10 @@ wrappers in `R/http-wrappers.R`. Consequences:
   functions against fake services.
 - Adding a `<dispatcher>_batch` function makes it the path for every
   identifier of that type, single ones included.
+- A provider that has no answer must give `NA` or no rows, not `FALSE` or
+  a placeholder row, so that `"auto"` asks the next one.
+  `test-auto_fallback-offline.R` checks the chains through the exported
+  functions.
 - A request sent any other way misses the throttle, the User-Agent and the
   timeout. `test-http_helpers-offline.R` sends a request for every provider
   and operation in the registry and checks all three.

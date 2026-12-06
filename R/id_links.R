@@ -31,8 +31,11 @@
 #' @param type A single identifier type string, or `"auto"` to infer the type
 #'   for each element of `x`. See `scholidonline_types()` for supported values.
 #' @param provider A single provider string specifying which online service to
-#'   use. Use `"auto"` to use the default provider for the resolved identifier
-#'   type. In most cases, `"auto"` is appropriate.
+#'   use. Use `"auto"` to try the providers that
+#'   [scholidonline_capabilities()] lists in `auto_providers` for the
+#'   identifier type, in order: an identifier goes to the next provider only
+#'   if the previous one returned no links. In most cases, `"auto"` is
+#'   appropriate.
 #' @param ... Reserved for future provider-specific arguments.
 #' @param quiet A single logical value; if `TRUE`, suppress provider
 #'   warnings and messages where possible.

@@ -255,8 +255,11 @@ scholidonline::id_exists(
 )
 ```
 
-If `provider = "auto"` (default), a sensible registry is chosen
-automatically, potentially with fallback behavior.
+If `provider = "auto"` (default), each identifier goes to the providers in
+the `auto_providers` column of `scholidonline_capabilities()`, in turn,
+until one has an answer for it. For example, a PMID that NCBI can't check
+goes to Europe PMC, and a DOI that Crossref has no metadata for, such as a
+DataCite DOI from Zenodo or arXiv, goes to doi.org.
 
 Available providers depend on the identifier type and operation.
 Use `scholidonline_capabilities()` to inspect them.

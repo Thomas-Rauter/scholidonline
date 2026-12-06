@@ -27,10 +27,6 @@
   
   .scholidonline_check_scalar_chr(x)
   
-  if (identical(provider, "auto")) {
-    provider <- "arxiv"
-  }
-  
   switch(
     provider,
     arxiv = .links_arxiv_arxiv(
@@ -69,10 +65,6 @@
     stop("`x` must be a character vector.", call. = FALSE)
   }
   
-  if (identical(provider, "auto")) {
-    provider <- "arxiv"
-  }
-  
   switch(
     provider,
     arxiv = {
@@ -100,8 +92,6 @@
 #' Provider-specific implementations live in helpers named
 #' `.links_doi_<provider>()`.
 #'
-#' If `provider = "auto"`, the dispatcher uses Crossref.
-#'
 #' @param x A single, normalized DOI string.
 #' @param provider A single provider string.
 #' @param ... Passed to provider-specific implementations.
@@ -119,10 +109,6 @@
 ) {
   
   .scholidonline_check_scalar_chr(x)
-  
-  if (identical(provider, "auto")) {
-    provider <- "crossref"
-  }
   
   switch(
     provider,
@@ -165,10 +151,6 @@
   
   .scholidonline_check_scalar_chr(x)
   
-  if (identical(provider, "auto")) {
-    provider <- "orcid"
-  }
-  
   switch(
     provider,
     orcid = .links_orcid_orcid(
@@ -208,10 +190,6 @@
 ) {
   .scholidonline_check_scalar_chr(x)
 
-  if (identical(provider, "auto")) {
-    provider <- "openalex"
-  }
-
   switch(
     provider,
     openalex = .links_openalex_openalex(
@@ -229,9 +207,6 @@
 #'
 #' @description
 #' Internal dispatcher for retrieving identifiers linked to a PMCID.
-#'
-#' If `provider = "auto"`, the dispatcher first tries NCBI and falls back to
-#' Europe PMC if the NCBI result is `NULL` or empty.
 #'
 #' Provider-specific implementations live in helpers named
 #' `.links_pmcid_<provider>()`.
@@ -254,22 +229,6 @@
   
   .scholidonline_check_scalar_chr(x)
   
-  if (identical(provider, "auto")) {
-    return(.dispatch_ncbi_epmc_auto(
-      x = x,
-      ncbi_fn = .links_pmcid_ncbi,
-      epmc_fn = .links_pmcid_epmc,
-      is_success = .dispatch_ncbi_epmc_df_success,
-      empty_value = data.frame(),
-      warn_message = paste0(
-        "Linked identifiers for this PMCID could not be determined via ",
-        "NCBI or Europe PMC."
-      ),
-      quiet = quiet,
-      ...
-    ))
-  }
-
   .dispatch_ncbi_epmc_provider(
     x = x,
     provider = provider,
@@ -289,9 +248,6 @@
 #'
 #' @description
 #' Internal dispatcher for retrieving identifiers linked to a PMID.
-#'
-#' If `provider = "auto"`, the dispatcher first tries NCBI and falls back to
-#' Europe PMC if the NCBI result is `NULL` or empty.
 #'
 #' Provider-specific implementations live in helpers named
 #' `.links_pmid_<provider>()`.
@@ -314,22 +270,6 @@
   
   .scholidonline_check_scalar_chr(x)
   
-  if (identical(provider, "auto")) {
-    return(.dispatch_ncbi_epmc_auto(
-      x = x,
-      ncbi_fn = .links_pmid_ncbi,
-      epmc_fn = .links_pmid_epmc,
-      is_success = .dispatch_ncbi_epmc_df_success,
-      empty_value = data.frame(),
-      warn_message = paste(
-        "Linked identifiers for this PMID could not be determined",
-        "via NCBI or Europe PMC."
-      ),
-      quiet = quiet,
-      ...
-    ))
-  }
-
   .dispatch_ncbi_epmc_provider(
     x = x,
     provider = provider,
@@ -366,10 +306,6 @@
 ) {
   if (!is.character(x)) {
     stop("`x` must be a character vector.", call. = FALSE)
-  }
-  
-  if (identical(provider, "auto")) {
-    provider <- "ncbi"
   }
   
   switch(
@@ -413,10 +349,6 @@
 ) {
   if (!is.character(x)) {
     stop("`x` must be a character vector.", call. = FALSE)
-  }
-  
-  if (identical(provider, "auto")) {
-    provider <- "ncbi"
   }
   
   switch(

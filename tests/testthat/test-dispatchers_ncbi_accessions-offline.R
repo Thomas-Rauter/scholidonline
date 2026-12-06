@@ -9,53 +9,6 @@ scalar_check_bindings <- function() {
 
 
 testthat::test_that(
-  "accession dispatchers use ncbi provider for auto",
-  {
-    do.call(
-      testthat::local_mocked_bindings,
-      scalar_check_bindings()
-    )
-
-    do.call(
-      testthat::local_mocked_bindings,
-      list(
-        .exists_bioproject_ncbi = function(x, ..., quiet = FALSE) {
-          testthat::expect_identical(x, "PRJNA257197")
-          TRUE
-        },
-        .exists_refseq_ncbi = function(x, ..., quiet = FALSE) {
-          testthat::expect_identical(x, "NM_000546.6")
-          TRUE
-        },
-        .exists_sra_ncbi = function(x, ..., quiet = FALSE) {
-          testthat::expect_identical(x, "SRR1234567")
-          TRUE
-        },
-        .exists_assembly_ncbi = function(x, ..., quiet = FALSE) {
-          testthat::expect_identical(x, "GCF_000001405.40")
-          TRUE
-        },
-        .package = "scholidonline"
-      )
-    )
-
-    testthat::expect_true(
-      .exists_bioproject("PRJNA257197", provider = "auto", quiet = TRUE)
-    )
-    testthat::expect_true(
-      .exists_refseq("NM_000546.6", provider = "auto", quiet = TRUE)
-    )
-    testthat::expect_true(
-      .exists_sra("SRR1234567", provider = "auto", quiet = TRUE)
-    )
-    testthat::expect_true(
-      .exists_assembly("GCF_000001405.40", provider = "auto", quiet = TRUE)
-    )
-  }
-)
-
-
-testthat::test_that(
   "accession metadata dispatchers route to ncbi providers",
   {
     do.call(
