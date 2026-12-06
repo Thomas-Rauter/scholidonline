@@ -1,58 +1,5 @@
-#' Perform an HTTP GET request and parse JSON response
-#'
-#' @description
-#' Internal helper used by scholidonline provider implementations to perform
-#' HTTP GET requests and parse JSON responses.
-#'
-#' This helper constructs a request using the internal HTTP wrapper layer,
-#' executes it, and returns the parsed JSON body as an R object. Query
-#' parameters are passed via `query` and added using
-#' `.scholidonline_req_url_query()`.
-#'
-#' HTTP responses with status codes greater than or equal to 400 are treated
-#' as failures. In such cases, a warning is emitted (unless `quiet = TRUE`)
-#' and `NULL` is returned.
-#'
-#' The function is designed to be testable in offline environments by relying
-#' exclusively on internal HTTP wrapper functions rather than calling
-#' `httr2` directly.
-#'
-#' @param url A single character string specifying the request URL.
-#' @param query A named list of query parameters.
-#' @param quiet A single logical value; if `TRUE`, suppress warnings on
-#'   failed HTTP requests.
-#'
-#' @return A parsed JSON object (typically a list), or `NULL` on failure.
-#'
-#' @noRd
-.scholidonline_req_json <- function(
-    url,
-    query,
-    quiet
-) {
-  req <- .scholidonline_request(url)
-  req <- .scholidonline_req_url_query(req, !!!query)
-  req <- .scholidonline_req_error(
-    req,
-    is_error = function(resp) FALSE
-  )
-  
-  resp <- .scholidonline_req_perform(req)
-  
-  if (.scholidonline_resp_status(resp) >= 400) {
-    if (!isTRUE(quiet)) {
-      rlang::warn(paste0(
-        "HTTP request failed (", .scholidonline_resp_status(resp), "): ", url
-        ))
-    }
-    return(NULL)
-  }
-  
-  .scholidonline_resp_body_json(
-    resp,
-    simplifyVector = FALSE
-  )
-}
+# Request helpers for endpoints that several provider functions share. They
+# send their requests through the HTTP layer in R/http_helpers.R.
 
 
 #' Europe PMC search helper
@@ -81,12 +28,13 @@
   dots <- list(...)
   page_size <- dots$pageSize %||% 1L
   format <- dots$format %||% "json"
-  
-  .epmc_rate_limit(quiet = quiet)
-  
-  .scholidonline_req_json(
-    url = "https://www.ebi.ac.uk/europepmc/webservices/rest/search",
-    query = list(query = query, format = format, pageSize = page_size),
+
+  .scholidonline_http_json(
+    url = .scholidonline_url(
+      base = .scholidonline_endpoint$epmc_search,
+      query = list(query = query, format = format, pageSize = page_size)
+    ),
+    service = "epmc",
     quiet = quiet
   )
 }
@@ -105,7 +53,8 @@
 #' Additional query parameters can be supplied via `...` and are forwarded
 #' to the API request.
 #'
-#' @param ids A character vector of identifiers to convert.
+#' @param ids A character vector of identifiers to convert, at most
+#'   `.scholidonline_max_ids$ncbi`.
 #' @param ... Additional query parameters passed to the API.
 #' @param quiet A single logical value; if `TRUE`, suppress warnings on
 #'   failed HTTP requests.
@@ -118,15 +67,12 @@
     ...,
     quiet = FALSE
 ) {
-  dots <- list(...)
-  
-  .ncbi_rate_limit(
-    quiet = quiet
-  )
-  
-  .scholidonline_req_json(
-    url = "https://www.ncbi.nlm.nih.gov/pmc/utils/idconv/v1.0/",
-    query = c(list(format = "json", ids = ids), dots),
+  .scholidonline_http_json(
+    url = .scholidonline_url(
+      base = .scholidonline_endpoint$ncbi_idconv,
+      query = c(list(format = "json", ids = ids), list(...))
+    ),
+    service = "ncbi",
     quiet = quiet
   )
 }
@@ -145,7 +91,8 @@
 #' Additional query parameters can be supplied via `...` and are forwarded
 #' to the API request.
 #'
-#' @param id A character vector of PubMed identifiers.
+#' @param id A character vector of PubMed identifiers, at most
+#'   `.scholidonline_max_ids$ncbi`.
 #' @param ... Additional query parameters passed to the API.
 #' @param quiet A single logical value; if `TRUE`, suppress warnings on
 #'   failed HTTP requests.
@@ -158,22 +105,12 @@
     ...,
     quiet = FALSE
 ) {
-  dots <- list(...)
-  
-  .ncbi_rate_limit(
-    quiet = quiet
-  )
-  
-  .scholidonline_req_json(
-    url = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi",
-    query = c(
-      list(
-        db = "pubmed",
-        id = id,
-        retmode = "json"
-      ),
-      dots
+  .scholidonline_http_json(
+    url = .scholidonline_url(
+      base = .scholidonline_endpoint$ncbi_esummary,
+      query = c(list(db = "pubmed", id = id, retmode = "json"), list(...))
     ),
+    service = "ncbi",
     quiet = quiet
   )
 }

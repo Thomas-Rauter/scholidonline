@@ -48,6 +48,9 @@ epmc_http_bindings <- function(
     .scholidonline_resp_body_json = function(resp, ...) {
       json
     },
+    .epmc_rate_limit = function(quiet = FALSE) {
+      invisible(NULL)
+    },
     .package = "scholidonline"
   )
 }
@@ -911,7 +914,13 @@ make_resp <- function(status = 200L, body = list()) {
 
 mock_httr2 <- function(resp = NULL, env = parent.frame()) {
   testthat::local_mocked_bindings(
+    .epmc_rate_limit = function(quiet = FALSE) invisible(NULL),
+    .env = env
+  )
+  testthat::local_mocked_bindings(
     request = function(url) list(url = url),
+    req_user_agent = function(req, string) req,
+    req_timeout = function(req, seconds) req,
     req_error = function(req, is_error) req,
     req_perform = function(req) {
       if (is.null(resp)) {

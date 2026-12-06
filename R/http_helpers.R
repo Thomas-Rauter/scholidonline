@@ -1,22 +1,274 @@
-# Shared HTTP helpers for provider implementations
+# The HTTP layer
+#
+# Every request the package sends goes through .scholidonline_http_perform().
+# It throttles the service (R/rate_limit.R), and the request it sends carries
+# the package's User-Agent and a timeout (.scholidonline_request() in
+# R/http-wrappers.R). A request that fails for any reason gives NULL, never
+# an error. Providers build URLs with .scholidonline_url(), which
+# percent-encodes every path segment and query value, and read the answer
+# with .scholidonline_http_json(), .scholidonline_http_exists() or
+# .scholidonline_http_string_from_response(). Batch providers split long
+# inputs with .scholidonline_in_chunks().
 
 
-#' Perform a prepared HTTP request
+# Constants --------------------------------------------------------------------
+
+
+#' Request timeout
 #'
-#' @param req An httr2 request object.
-#' @param quiet Logical.
-#' @param before_request Optional zero-argument function run before perform.
+#' @description
+#' Seconds a request may take before it counts as failed. It bounds a
+#' stalled connection, which would otherwise hang the call.
+#'
+#' @noRd
+.scholidonline_http_timeout <- 60
+
+
+#' Service endpoints
+#'
+#' @description
+#' Base URLs of the service APIs the package calls. Paths and queries are
+#' added with `.scholidonline_url()`.
+#'
+#' @noRd
+.scholidonline_endpoint <- list(
+  arxiv_query = "https://export.arxiv.org/api/query",
+  crossref_works = "https://api.crossref.org/works",
+  doi_org = "https://doi.org",
+  epmc_search = "https://www.ebi.ac.uk/europepmc/webservices/rest/search",
+  ncbi_esearch = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
+  ncbi_esummary = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi",
+  ncbi_idconv = "https://www.ncbi.nlm.nih.gov/pmc/utils/idconv/v1.0/",
+  openalex = "https://api.openalex.org",
+  orcid = "https://pub.orcid.org/v3.0",
+  ror = "https://api.ror.org/v2/organizations",
+  uniprot = "https://rest.uniprot.org/uniprotkb"
+)
+
+
+#' Most identifiers sent in one request
+#'
+#' @description
+#' Batch providers split longer inputs into chunks of at most this many
+#' identifiers. `ncbi` covers ESummary and the PMC ID Converter, which
+#' answers HTTP 400 to more than 200 identifiers. `ncbi_doi_search` covers
+#' the DOIs joined into one ESearch term, which goes in the URL. `arxiv`
+#' covers the `id_list` of the arXiv API.
+#'
+#' @noRd
+.scholidonline_max_ids <- list(
+  arxiv = 100L,
+  ncbi = 200L,
+  ncbi_doi_search = 50L
+)
+
+
+#' Service names in messages
+#'
+#' @description
+#' The label each provider's service has in warnings, by provider name as
+#' in the registry.
+#'
+#' @noRd
+.scholidonline_service_labels <- c(
+  arxiv = "arXiv",
+  crossref = "Crossref",
+  doi.org = "DOI.org",
+  epmc = "Europe PMC",
+  ncbi = "NCBI",
+  openalex = "OpenAlex",
+  orcid = "ORCID",
+  ror = "ROR",
+  uniprot = "UniProt"
+)
+
+
+# Level 1 function (functions called by provider functions) definitions --------
+
+
+#' Build a request URL
+#'
+#' @description
+#' Appends path segments and a query to a base URL. Every segment and query
+#' value is percent-encoded, so an identifier always reaches the service as
+#' one literal value, whatever characters it contains. A query value with
+#' several elements becomes a comma-separated list. `NULL` query values are
+#' dropped.
+#'
+#' @param base A single base URL, without a trailing slash when `path` is
+#'   given.
+#' @param path Optional character vector of path segments.
+#' @param query Optional named list of query values.
+#'
+#' @return A single URL string.
+#'
+#' @noRd
+.scholidonline_url <- function(
+    base,
+    path = NULL,
+    query = NULL
+) {
+  url <- base
+
+  if (length(path) > 0L) {
+    url <- paste0(
+      url,
+      "/",
+      paste(.scholidonline_url_encode(path), collapse = "/")
+    )
+  }
+
+  query <- query[!vapply(query, is.null, logical(1))]
+
+  if (length(query) > 0L) {
+    values <- vapply(
+      X = query,
+      FUN = function(value) {
+        paste(.scholidonline_url_encode(value), collapse = ",")
+      },
+      FUN.VALUE = character(1)
+    )
+
+    url <- paste0(
+      url,
+      "?",
+      paste0(names(query), "=", values, collapse = "&")
+    )
+  }
+
+  url
+}
+
+
+#' Perform a GET request and parse its JSON body
+#'
+#' @param url A single URL string, as built by `.scholidonline_url()`.
+#' @param service The provider whose service is called, as in the registry
+#'   (for example `"ncbi"`). It selects the throttle and the label in
+#'   warnings.
+#' @param quiet Logical; if `TRUE`, suppress warnings.
+#' @param headers Optional named character vector of request headers.
+#' @param silent_404 If `TRUE`, HTTP 404 returns `NULL` without a warning.
+#' @param simplifyVector Passed to `httr2::resp_body_json()`.
+#'
+#' @return Parsed JSON, or `NULL` when the request failed, the status was not
+#'   2xx, or the body is not JSON. Each of these warns unless `quiet` is
+#'   `TRUE` (or, for 404, `silent_404` is).
+#'
+#' @noRd
+.scholidonline_http_json <- function(
+    url,
+    service,
+    quiet,
+    headers = NULL,
+    silent_404 = FALSE,
+    simplifyVector = FALSE
+) {
+  resp <- .scholidonline_http_perform(
+    url = url,
+    service = service,
+    quiet = quiet,
+    headers = headers
+  )
+  provider_label <- .scholidonline_service_label(service)
+
+  if (is.null(resp)) {
+    .scholidonline_http_warn_failed(
+      provider_label = provider_label,
+      quiet = quiet
+    )
+    return(NULL)
+  }
+
+  status <- .scholidonline_resp_status(resp = resp)
+
+  if (silent_404 && status == 404L) {
+    return(NULL)
+  }
+
+  if (status < 200L || status >= 300L) {
+    .scholidonline_http_warn_status(
+      provider_label = provider_label,
+      status = status,
+      quiet = quiet
+    )
+    return(NULL)
+  }
+
+  args <- list(resp = resp)
+
+  if (!identical(simplifyVector, FALSE)) {
+    args$simplifyVector <- simplifyVector
+  }
+
+  json <- tryCatch(
+    do.call(.scholidonline_resp_body_json, args),
+    error = function(e) NULL
+  )
+
+  if (is.null(json) && !isTRUE(quiet)) {
+    rlang::warn(
+      paste0(provider_label, " response could not be parsed as JSON.")
+    )
+  }
+
+  json
+}
+
+
+#' Perform a GET request and read the status as an existence answer
+#'
+#' @inheritParams .scholidonline_http_json
+#'
+#' @return `TRUE` for a 2xx status, `FALSE` for 404, and `NA` otherwise.
+#'
+#' @noRd
+.scholidonline_http_exists <- function(
+    url,
+    service,
+    quiet,
+    headers = NULL
+) {
+  resp <- .scholidonline_http_perform(
+    url = url,
+    service = service,
+    quiet = quiet,
+    headers = headers
+  )
+
+  .scholidonline_http_exists_from_response(
+    resp = resp,
+    quiet = quiet,
+    provider_label = .scholidonline_service_label(service)
+  )
+}
+
+
+#' Perform a GET request
+#'
+#' @description
+#' The one place that sends requests. It waits for the service's throttle,
+#' never lets httr2 turn an HTTP status into an error, and returns `NULL`
+#' when the request fails (no connection, timeout, ...).
+#'
+#' @inheritParams .scholidonline_http_json
 #'
 #' @return An httr2 response object, or `NULL` on error.
 #'
 #' @noRd
 .scholidonline_http_perform <- function(
-    req,
-    quiet = FALSE,
-    before_request = NULL
+    url,
+    service,
+    quiet,
+    headers = NULL
 ) {
-  if (is.function(before_request)) {
-    before_request()
+  req <- .scholidonline_request(url)
+
+  if (length(headers) > 0L) {
+    req <- do.call(
+      .scholidonline_req_headers,
+      c(list(req = req), as.list(headers))
+    )
   }
 
   req <- .scholidonline_req_error(
@@ -24,40 +276,223 @@
     is_error = function(resp) FALSE
   )
 
+  .scholidonline_http_throttle(
+    service = service,
+    quiet = quiet
+  )
+
   .scholidonline_req_perform_safe(req = req)
 }
 
 
-#' Perform an HTTP GET request
+#' Read a string body from an HTTP response
 #'
-#' @param url A single URL string.
-#' @param headers Optional named character vector of request headers.
+#' @param resp An httr2 response object or `NULL`.
 #' @param quiet Logical.
-#' @param before_request Optional zero-argument function run before perform.
+#' @param provider_label Provider label used in warning text.
+#' @param require_success If `TRUE`, non-2xx responses return `NULL`.
 #'
-#' @return An httr2 response object, or `NULL` on error.
+#' @return Response body string, or `NULL`.
 #'
 #' @noRd
-.scholidonline_http_get <- function(
-    url,
-    headers = NULL,
-    quiet = FALSE,
-    before_request = NULL
+.scholidonline_http_string_from_response <- function(
+    resp,
+    quiet,
+    provider_label,
+    require_success = TRUE
 ) {
-  req <- .scholidonline_request(url)
-
-  if (!is.null(headers) && length(headers) > 0L) {
-    req <- do.call(
-      .scholidonline_req_headers,
-      c(list(req = req), as.list(headers))
+  if (is.null(resp)) {
+    .scholidonline_http_warn_failed(
+      provider_label = provider_label,
+      quiet = quiet
     )
+    return(NULL)
   }
 
-  .scholidonline_http_perform(
-    req = req,
-    quiet = quiet,
-    before_request = before_request
+  status <- .scholidonline_resp_status(resp = resp)
+
+  if (require_success && (status < 200L || status >= 300L)) {
+    .scholidonline_http_warn_status(
+      provider_label = provider_label,
+      status = status,
+      quiet = quiet
+    )
+    return(NULL)
+  }
+
+  tryCatch(
+    .scholidonline_resp_body_string(resp = resp),
+    error = function(e) NULL
   )
+}
+
+
+#' Run a batch provider on chunks of its input
+#'
+#' @description
+#' Calls `fun` on consecutive chunks of `x` of at most `size` elements and
+#' combines the results in input order: data frames by row, vectors by
+#' concatenation. Each chunk is a separate request, so a failed chunk gives
+#' missing results for its own elements only.
+#'
+#' @param x A character vector of identifiers.
+#' @param size Most elements per chunk, from `.scholidonline_max_ids`.
+#' @param fun A batch provider function taking the chunk as its first
+#'   argument.
+#' @param ... Passed to `fun`.
+#'
+#' @return The combined results of `fun`.
+#'
+#' @noRd
+.scholidonline_in_chunks <- function(
+    x,
+    size,
+    fun,
+    ...
+) {
+  chunks <- unname(split(x, ceiling(seq_along(x) / size)))
+  out <- lapply(chunks, fun, ...)
+
+  if (all(vapply(out, is.data.frame, logical(1)))) {
+    return(do.call(rbind, out))
+  }
+
+  do.call(c, out)
+}
+
+
+# Level 2 function (functions called by level 1 functions) definitions ---------
+
+
+#' Percent-encode URL components
+#'
+#' @description
+#' Encodes every character outside the unreserved set of RFC 3986, including
+#' `/`, `%` and `#`. `repeated = TRUE` makes [utils::URLencode()] encode a
+#' value that already contains `%XX`, which is literal text in an
+#' identifier.
+#'
+#' @param x A vector of URL components.
+#'
+#' @return A character vector of the same length.
+#'
+#' @noRd
+.scholidonline_url_encode <- function(x) {
+  vapply(
+    X = enc2utf8(as.character(x)),
+    FUN = utils::URLencode,
+    FUN.VALUE = character(1),
+    reserved = TRUE,
+    repeated = TRUE,
+    USE.NAMES = FALSE
+  )
+}
+
+
+#' The package's User-Agent string
+#'
+#' @description
+#' Identifies the package, its version and its home page to the services,
+#' for example `"scholidonline/0.3.0 (+https://...)"`. The version and the
+#' first URL come from `DESCRIPTION`.
+#'
+#' @return A single string.
+#'
+#' @noRd
+.scholidonline_user_agent <- function() {
+  desc <- utils::packageDescription(
+    pkg = "scholidonline",
+    fields = c("Version", "URL")
+  )
+  home <- strsplit(desc$URL, "[[:space:],]+")[[1L]][[1L]]
+
+  paste0("scholidonline/", desc$Version, " (+", home, ")")
+}
+
+
+#' Throttle a request to a service
+#'
+#' @description
+#' Calls the service's rate limiter from `R/rate_limit.R`, if it has one.
+#'
+#' @param service A provider name.
+#' @param quiet Logical.
+#'
+#' @return Invisibly returns `NULL`.
+#'
+#' @noRd
+.scholidonline_http_throttle <- function(
+    service,
+    quiet
+) {
+  switch(
+    service,
+    arxiv = .arxiv_rate_limit(quiet = quiet),
+    epmc = .epmc_rate_limit(quiet = quiet),
+    ncbi = .ncbi_rate_limit(quiet = quiet)
+  )
+
+  invisible(NULL)
+}
+
+
+#' Label of a service in messages
+#'
+#' @param service A provider name.
+#'
+#' @return A single string.
+#'
+#' @noRd
+.scholidonline_service_label <- function(service) {
+  label <- .scholidonline_service_labels[service]
+
+  if (is.na(label)) {
+    rlang::abort(paste0("Unknown service: ", service, "."))
+  }
+
+  unname(label)
+}
+
+
+#' Interpret an HTTP response for existence checks
+#'
+#' @param resp An httr2 response object or `NULL`.
+#' @param quiet Logical.
+#' @param provider_label Provider label used in warning text.
+#'
+#' @return `TRUE`, `FALSE`, or `NA`.
+#'
+#' @noRd
+.scholidonline_http_exists_from_response <- function(
+    resp,
+    quiet,
+    provider_label
+) {
+  if (is.null(resp)) {
+    .scholidonline_http_warn_failed(
+      provider_label = provider_label,
+      quiet = quiet
+    )
+    return(NA)
+  }
+
+  status <- .scholidonline_resp_status(resp = resp)
+
+  if (status >= 200L && status < 300L) {
+    return(TRUE)
+  }
+
+  if (status == 404L) {
+    return(FALSE)
+  }
+
+  .scholidonline_http_warn_status(
+    provider_label = provider_label,
+    status = status,
+    quiet = quiet
+  )
+
+  NA
 }
 
 
@@ -109,292 +544,4 @@
   }
 
   invisible(NULL)
-}
-
-
-#' Interpret an HTTP response for existence checks
-#'
-#' @param resp An httr2 response object or `NULL`.
-#' @param quiet Logical.
-#' @param provider_label Provider label used in warning text.
-#'
-#' @return `TRUE`, `FALSE`, or `NA`.
-#'
-#' @noRd
-.scholidonline_http_exists_from_response <- function(
-    resp,
-    quiet,
-    provider_label
-) {
-  if (is.null(resp)) {
-    .scholidonline_http_warn_failed(
-      provider_label = provider_label,
-      quiet = quiet
-    )
-    return(NA)
-  }
-
-  status <- .scholidonline_resp_status(resp = resp)
-
-  if (status >= 200L && status < 300L) {
-    return(TRUE)
-  }
-
-  if (status == 404L) {
-    return(FALSE)
-  }
-
-  .scholidonline_http_warn_status(
-    provider_label = provider_label,
-    status = status,
-    quiet = quiet
-  )
-
-  NA
-}
-
-
-#' Parse JSON from an HTTP response
-#'
-#' @param resp An httr2 response object or `NULL`.
-#' @param quiet Logical.
-#' @param provider_label Provider label used in warning text.
-#' @param silent_404 If `TRUE`, HTTP 404 returns `NULL` without warning.
-#' @param simplifyVector Passed to `httr2::resp_body_json()`.
-#'
-#' @return Parsed JSON, or `NULL`.
-#'
-#' @noRd
-.scholidonline_http_json_from_response <- function(
-    resp,
-    quiet,
-    provider_label,
-    silent_404 = FALSE,
-    simplifyVector = FALSE
-) {
-  if (is.null(resp)) {
-    .scholidonline_http_warn_failed(
-      provider_label = provider_label,
-      quiet = quiet
-    )
-    return(NULL)
-  }
-
-  status <- .scholidonline_resp_status(resp = resp)
-
-  if (silent_404 && status == 404L) {
-    return(NULL)
-  }
-
-  if (status < 200L || status >= 300L) {
-    .scholidonline_http_warn_status(
-      provider_label = provider_label,
-      status = status,
-      quiet = quiet
-    )
-    return(NULL)
-  }
-
-  args <- list(resp = resp)
-
-  if (!identical(simplifyVector, FALSE)) {
-    args$simplifyVector <- simplifyVector
-  }
-
-  tryCatch(
-    do.call(.scholidonline_resp_body_json, args),
-    error = function(e) NULL
-  )
-}
-
-
-#' Parse a string body from an HTTP response
-#'
-#' @param resp An httr2 response object or `NULL`.
-#' @param quiet Logical.
-#' @param provider_label Provider label used in warning text.
-#' @param require_success If `TRUE`, non-2xx responses return `NULL`.
-#'
-#' @return Response body string, or `NULL`.
-#'
-#' @noRd
-.scholidonline_http_string_from_response <- function(
-    resp,
-    quiet,
-    provider_label,
-    require_success = TRUE
-) {
-  if (is.null(resp)) {
-    .scholidonline_http_warn_failed(
-      provider_label = provider_label,
-      quiet = quiet
-    )
-    return(NULL)
-  }
-
-  status <- .scholidonline_resp_status(resp = resp)
-
-  if (require_success && (status < 200L || status >= 300L)) {
-    .scholidonline_http_warn_status(
-      provider_label = provider_label,
-      status = status,
-      quiet = quiet
-    )
-    return(NULL)
-  }
-
-  tryCatch(
-    .scholidonline_resp_body_string(resp = resp),
-    error = function(e) NULL
-  )
-}
-
-
-#' Perform an HTTP GET request and parse JSON
-#'
-#' @param url A single URL string.
-#' @param quiet Logical.
-#' @param provider_label Provider label used in warning text.
-#' @param headers Optional named character vector of request headers.
-#' @param before_request Optional zero-argument function run before perform.
-#' @param silent_404 If `TRUE`, HTTP 404 returns `NULL` without warning.
-#' @param simplifyVector Passed to `httr2::resp_body_json()`.
-#'
-#' @return Parsed JSON, or `NULL`.
-#'
-#' @noRd
-.scholidonline_http_get_json <- function(
-    url,
-    quiet,
-    provider_label,
-    headers = NULL,
-    before_request = NULL,
-    silent_404 = FALSE,
-    simplifyVector = FALSE
-) {
-  resp <- .scholidonline_http_get(
-    url = url,
-    headers = headers,
-    quiet = quiet,
-    before_request = before_request
-  )
-
-  .scholidonline_http_json_from_response(
-    resp = resp,
-    quiet = quiet,
-    provider_label = provider_label,
-    silent_404 = silent_404,
-    simplifyVector = simplifyVector
-  )
-}
-
-
-#' Perform an HTTP request and parse JSON with explicit failure warnings
-#'
-#' @param req An httr2 request object. Supply `req` or `url`.
-#' @param url A single URL string. Supply `req` or `url`.
-#' @param quiet Logical.
-#' @param provider_label Provider label used in warning text.
-#' @param before_request Optional zero-argument function run before perform.
-#' @param simplifyVector Passed to `httr2::resp_body_json()` when not `FALSE`.
-#' @param parse_failure_warn If non-NULL, warn with this message when a 2xx
-#'   response body cannot be parsed as JSON.
-#'
-#' @return Parsed JSON, or `NULL`.
-#'
-#' @noRd
-.scholidonline_http_perform_json_body <- function(
-    req = NULL,
-    url = NULL,
-    quiet,
-    provider_label,
-    before_request = NULL,
-    simplifyVector = FALSE,
-    parse_failure_warn = NULL
-) {
-  resp <- if (!is.null(req)) {
-    .scholidonline_http_perform(
-      req = req,
-      quiet = quiet,
-      before_request = before_request
-    )
-  } else {
-    .scholidonline_http_get(
-      url = url,
-      quiet = quiet,
-      before_request = before_request
-    )
-  }
-
-  if (is.null(resp)) {
-    .scholidonline_http_warn_failed(
-      provider_label = provider_label,
-      quiet = quiet
-    )
-    return(NULL)
-  }
-
-  status <- .scholidonline_resp_status(resp = resp)
-
-  if (status < 200L || status >= 300L) {
-    .scholidonline_http_warn_status(
-      provider_label = provider_label,
-      status = status,
-      quiet = quiet
-    )
-    return(NULL)
-  }
-
-  args <- list(resp = resp)
-
-  if (!identical(simplifyVector, FALSE)) {
-    args$simplifyVector <- simplifyVector
-  }
-
-  json <- tryCatch(
-    do.call(.scholidonline_resp_body_json, args),
-    error = function(e) NULL
-  )
-
-  if (is.null(json) && !is.null(parse_failure_warn) && !isTRUE(quiet)) {
-    rlang::warn(parse_failure_warn)
-  }
-
-  json
-}
-
-
-#' Perform a prepared HTTP request and parse JSON
-#'
-#' @param req An httr2 request object.
-#' @param quiet Logical.
-#' @param provider_label Provider label used in warning text.
-#' @param before_request Optional zero-argument function run before perform.
-#' @param silent_404 If `TRUE`, HTTP 404 returns `NULL` without warning.
-#' @param simplifyVector Passed to `httr2::resp_body_json()`.
-#'
-#' @return Parsed JSON, or `NULL`.
-#'
-#' @noRd
-.scholidonline_http_request_json <- function(
-    req,
-    quiet,
-    provider_label,
-    before_request = NULL,
-    silent_404 = FALSE,
-    simplifyVector = FALSE
-) {
-  resp <- .scholidonline_http_perform(
-    req = req,
-    quiet = quiet,
-    before_request = before_request
-  )
-
-  .scholidonline_http_json_from_response(
-    resp = resp,
-    quiet = quiet,
-    provider_label = provider_label,
-    silent_404 = silent_404,
-    simplifyVector = simplifyVector
-  )
 }

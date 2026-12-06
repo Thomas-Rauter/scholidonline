@@ -202,7 +202,7 @@
 .ncbi_bioproject_record_url <- function(x) {
   paste0(
     "https://www.ncbi.nlm.nih.gov/bioproject/",
-    utils::URLencode(x, reserved = TRUE)
+    .scholidonline_url_encode(x)
   )
 }
 
@@ -225,7 +225,7 @@
     "https://www.ncbi.nlm.nih.gov/",
     path,
     "/",
-    utils::URLencode(x, reserved = TRUE)
+    .scholidonline_url_encode(x)
   )
 }
 
@@ -240,7 +240,7 @@
 .ncbi_sra_record_url <- function(x) {
   paste0(
     "https://www.ncbi.nlm.nih.gov/sra/",
-    utils::URLencode(x, reserved = TRUE)
+    .scholidonline_url_encode(x)
   )
 }
 
@@ -255,7 +255,7 @@
 .ncbi_assembly_record_url <- function(x) {
   paste0(
     "https://www.ncbi.nlm.nih.gov/assembly/",
-    utils::URLencode(x, reserved = TRUE)
+    .scholidonline_url_encode(x)
   )
 }
 

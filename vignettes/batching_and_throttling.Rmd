@@ -117,7 +117,8 @@ For example, batching is used for selected arXiv operations and for selected
 NCBI-backed PMID, PMCID, and DOI operations. These include existence checks,
 metadata retrieval, linked-identifier lookup, and supported identifier
 conversions where the provider response can be mapped safely back to the input
-vector.
+vector. Services limit how many identifiers one request may carry, so a long
+vector is sent in several such requests.
 
 NCBI accession types such as GEO, BioProject, RefSeq, SRA, and genome
 assembly use scalar Entrez ESummary requests per identifier. Standalone

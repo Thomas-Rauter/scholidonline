@@ -14,15 +14,10 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
 
-  resp <- .scholidonline_http_get(
+  .scholidonline_http_exists(
     url = .ror_api_url(x),
+    service = "ror",
     quiet = quiet
-  )
-
-  .scholidonline_http_exists_from_response(
-    resp = resp,
-    quiet = quiet,
-    provider_label = "ROR"
   )
 }
 

@@ -43,9 +43,6 @@ ncbi_http_bindings <- function(
     .scholidonline_request = function(url) {
       structure(list(url = url), class = "fake_req")
     },
-    .scholidonline_req_url_query = function(req, ...) {
-      req
-    },
     .scholidonline_req_error = function(req, is_error) {
       req
     },
@@ -60,6 +57,9 @@ ncbi_http_bindings <- function(
     },
     .scholidonline_resp_body_json = function(resp, ...) {
       json
+    },
+    .ncbi_rate_limit = function(quiet = FALSE) {
+      invisible(NULL)
     },
     .package = "scholidonline"
   )

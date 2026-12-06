@@ -9,9 +9,9 @@
 #'
 #' @noRd
 .ror_api_url <- function(x) {
-  paste0(
-    "https://api.ror.org/v2/organizations/",
-    utils::URLencode(x, reserved = TRUE)
+  .scholidonline_url(
+    base = .scholidonline_endpoint$ror,
+    path = x
   )
 }
 
@@ -30,10 +30,10 @@
     quiet,
     silent_404 = TRUE
 ) {
-  .scholidonline_http_get_json(
+  .scholidonline_http_json(
     url = .ror_api_url(x),
+    service = "ror",
     quiet = quiet,
-    provider_label = "ROR",
     silent_404 = silent_404
   )
 }

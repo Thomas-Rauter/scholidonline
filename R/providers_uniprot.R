@@ -14,15 +14,10 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
 
-  resp <- .scholidonline_http_get(
+  .scholidonline_http_exists(
     url = .uniprot_api_url(x),
+    service = "uniprot",
     quiet = quiet
-  )
-
-  .scholidonline_http_exists_from_response(
-    resp = resp,
-    quiet = quiet,
-    provider_label = "UniProt"
   )
 }
 

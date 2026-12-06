@@ -20,15 +20,10 @@
     return(NA)
   }
 
-  resp <- .scholidonline_http_get(
+  .scholidonline_http_exists(
     url = url,
+    service = "openalex",
     quiet = quiet
-  )
-
-  .scholidonline_http_exists_from_response(
-    resp = resp,
-    quiet = quiet,
-    provider_label = "OpenAlex"
   )
 }
 

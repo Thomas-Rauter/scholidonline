@@ -14,23 +14,16 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
   
-  url <- paste0(
-    "https://pub.orcid.org/v3.0/",
-    x
-  )
-  
-  resp <- .scholidonline_http_get(
-    url = url,
+  .scholidonline_http_exists(
+    url = .scholidonline_url(
+      base = .scholidonline_endpoint$orcid,
+      path = x
+    ),
+    service = "orcid",
+    quiet = quiet,
     headers = c(
       Accept = "application/json"
-    ),
-    quiet = quiet
-  )
-
-  .scholidonline_http_exists_from_response(
-    resp = resp,
-    quiet = quiet,
-    provider_label = "ORCID"
+    )
   )
 }
 
@@ -55,19 +48,13 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
   
-  url <- paste0(
-    "https://pub.orcid.org/v3.0/",
-    utils::URLencode(
-      x,
-      reserved = TRUE
+  json <- .scholidonline_http_json(
+    url = .scholidonline_url(
+      base = .scholidonline_endpoint$orcid,
+      path = c(x, "works")
     ),
-    "/works"
-  )
-  
-  json <- .scholidonline_http_get_json(
-    url = url,
+    service = "orcid",
     quiet = quiet,
-    provider_label = "ORCID",
     headers = c(
       Accept = "application/json"
     )
@@ -138,19 +125,13 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
   
-  url <- paste0(
-    "https://pub.orcid.org/v3.0/",
-    utils::URLencode(
-      x,
-      reserved = TRUE
+  obj <- .scholidonline_http_json(
+    url = .scholidonline_url(
+      base = .scholidonline_endpoint$orcid,
+      path = c(x, "record")
     ),
-    "/record"
-  )
-  
-  obj <- .scholidonline_http_get_json(
-    url = url,
+    service = "orcid",
     quiet = quiet,
-    provider_label = "ORCID",
     headers = c(
       Accept = "application/json"
     ),

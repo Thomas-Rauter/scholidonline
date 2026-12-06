@@ -100,19 +100,16 @@
 .links_pmid_epmc <- function(x, ..., quiet = FALSE) {
   .scholidonline_check_scalar_chr(x = x)
   
-  url <- paste0(
-    "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID:",
-    utils::URLencode(
-      x,
-      reserved = TRUE
+  json <- .scholidonline_http_json(
+    url = .scholidonline_url(
+      base = .scholidonline_endpoint$epmc_search,
+      query = list(
+        query = paste0("EXT_ID:", x, " AND SRC:MED"),
+        format = "json"
+      )
     ),
-    "%20AND%20SRC:MED&format=json"
-  )
-  
-  json <- .scholidonline_http_get_json(
-    url = url,
-    quiet = quiet,
-    provider_label = "Europe PMC"
+    service = "epmc",
+    quiet = quiet
   )
 
   if (is.null(json)) {
@@ -181,20 +178,16 @@
   
   pmcid_clean <- gsub("^PMC", "", x)
   
-  url <- paste0(
-    "https://www.ebi.ac.uk/europepmc/webservices/rest/search",
-    "?query=PMCID:PMC",
-    utils::URLencode(
-      pmcid_clean,
-      reserved = TRUE
+  json <- .scholidonline_http_json(
+    url = .scholidonline_url(
+      base = .scholidonline_endpoint$epmc_search,
+      query = list(
+        query = paste0("PMCID:PMC", pmcid_clean),
+        format = "json"
+      )
     ),
-    "&format=json"
-  )
-  
-  json <- .scholidonline_http_get_json(
-    url = url,
-    quiet = quiet,
-    provider_label = "Europe PMC"
+    service = "epmc",
+    quiet = quiet
   )
 
   if (is.null(json)) {
@@ -269,20 +262,16 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
   
-  url <- paste0(
-    "https://www.ebi.ac.uk/europepmc/webservices/rest/search",
-    "?query=EXT_ID:",
-    utils::URLencode(
-      x,
-      reserved = TRUE
+  obj <- .scholidonline_http_json(
+    url = .scholidonline_url(
+      base = .scholidonline_endpoint$epmc_search,
+      query = list(
+        query = paste0("EXT_ID:", x, " AND SRC:MED"),
+        format = "json"
+      )
     ),
-    "%20AND%20SRC:MED&format=json"
-  )
-  
-  obj <- .scholidonline_http_get_json(
-    url = url,
+    service = "epmc",
     quiet = quiet,
-    provider_label = "Europe PMC",
     simplifyVector = TRUE
   )
 
@@ -348,20 +337,16 @@
   
   pmcid_clean <- gsub("^PMC", "", x)
   
-  url <- paste0(
-    "https://www.ebi.ac.uk/europepmc/webservices/rest/search",
-    "?query=PMCID:PMC",
-    utils::URLencode(
-      pmcid_clean,
-      reserved = TRUE
+  obj <- .scholidonline_http_json(
+    url = .scholidonline_url(
+      base = .scholidonline_endpoint$epmc_search,
+      query = list(
+        query = paste0("PMCID:PMC", pmcid_clean),
+        format = "json"
+      )
     ),
-    "&format=json"
-  )
-  
-  obj <- .scholidonline_http_get_json(
-    url = url,
+    service = "epmc",
     quiet = quiet,
-    provider_label = "Europe PMC",
     simplifyVector = TRUE
   )
 

@@ -33,22 +33,19 @@
     stop("`id` must be a character vector.", call. = FALSE)
   }
 
-  dots <- list(...)
-
-  .ncbi_rate_limit(
-    quiet = quiet
-  )
-
-  .scholidonline_req_json(
-    url = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi",
-    query = c(
-      list(
-        db = db,
-        id = id,
-        retmode = "json"
-      ),
-      dots
+  .scholidonline_http_json(
+    url = .scholidonline_url(
+      base = .scholidonline_endpoint$ncbi_esummary,
+      query = c(
+        list(
+          db = db,
+          id = id,
+          retmode = "json"
+        ),
+        list(...)
+      )
     ),
+    service = "ncbi",
     quiet = quiet
   )
 }
@@ -84,22 +81,19 @@
     )
   }
 
-  dots <- list(...)
-
-  .ncbi_rate_limit(
-    quiet = quiet
-  )
-
-  .scholidonline_req_json(
-    url = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
-    query = c(
-      list(
-        db = db,
-        term = term,
-        retmode = "json"
-      ),
-      dots
+  .scholidonline_http_json(
+    url = .scholidonline_url(
+      base = .scholidonline_endpoint$ncbi_esearch,
+      query = c(
+        list(
+          db = db,
+          term = term,
+          retmode = "json"
+        ),
+        list(...)
+      )
     ),
+    service = "ncbi",
     quiet = quiet
   )
 }

@@ -72,28 +72,10 @@
     return(NULL)
   }
 
-  url <- paste0(
-    "https://api.openalex.org/",
-    collection,
-    "/",
-    utils::URLencode(x, reserved = TRUE)
-  )
-
-  query <- .openalex_mailto_query()
-
-  if (length(query) == 0L) {
-    return(url)
-  }
-
-  paste0(
-    url,
-    "?",
-    paste0(
-      names(query),
-      "=",
-      utils::URLencode(query, reserved = TRUE),
-      collapse = "&"
-    )
+  .scholidonline_url(
+    base = .scholidonline_endpoint$openalex,
+    path = c(collection, x),
+    query = .openalex_mailto_query()
   )
 }
 
@@ -118,10 +100,10 @@
     return(NULL)
   }
 
-  .scholidonline_http_get_json(
+  .scholidonline_http_json(
     url = url,
+    service = "openalex",
     quiet = quiet,
-    provider_label = "OpenAlex",
     silent_404 = silent_404
   )
 }

@@ -14,26 +14,16 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
   
-  url <- paste0(
-    "https://doi.org/",
-    utils::URLencode(
-      x,
-      reserved = TRUE
-    )
-  )
-  
-  resp <- .scholidonline_http_get(
-    url = url,
+  .scholidonline_http_exists(
+    url = .scholidonline_url(
+      base = .scholidonline_endpoint$doi_org,
+      path = x
+    ),
+    service = "doi.org",
+    quiet = quiet,
     headers = c(
       Accept = "application/vnd.citationstyles.csl+json"
-    ),
-    quiet = quiet
-  )
-
-  .scholidonline_http_exists_from_response(
-    resp = resp,
-    quiet = quiet,
-    provider_label = "DOI.org"
+    )
   )
 }
 
@@ -59,18 +49,13 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
   
-  url <- paste0(
-    "https://doi.org/",
-    utils::URLencode(
-      x,
-      reserved = TRUE
-    )
-  )
-  
-  obj <- .scholidonline_http_get_json(
-    url = url,
+  obj <- .scholidonline_http_json(
+    url = .scholidonline_url(
+      base = .scholidonline_endpoint$doi_org,
+      path = x
+    ),
+    service = "doi.org",
     quiet = quiet,
-    provider_label = "DOI.org",
     headers = c(
       Accept = "application/vnd.citationstyles.csl+json"
     ),

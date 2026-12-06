@@ -8,6 +8,31 @@
   support. scholidonline now requires scholid 0.3.0, which detects them as
   PMIDs.
 
+- Fixed vectors of more than 200 identifiers for the NCBI PMC ID Converter,
+  which rejects longer requests. `id_exists()` gave `NA` and `id_links()` no
+  rows for every element, and `id_convert()` gave `NA` or, with
+  `provider = "auto"`, fell back to one Europe PMC request per element.
+  Requests to NCBI now carry at most 200 identifiers, or 50 DOIs for DOI to
+  PMID conversion, whose search goes in the URL. Requests to arXiv carry at
+  most 100.
+
+- Fixed identifiers containing `%` followed by two hexadecimal digits, such
+  as the DOI `10.1000/ABC%20def`, being sent without encoding, so that the
+  service looked up a different identifier. Every identifier is now
+  percent-encoded in request URLs.
+
+- Fixed a network error, or a response that is not JSON, aborting the whole
+  call for requests to NCBI E-utilities, the PMC ID Converter, and Europe
+  PMC searches. Such elements now give `NA`, or no rows, with a warning, as
+  with the other services. A response that cannot be parsed now warns for
+  every service.
+
+- Fixed Europe PMC link and metadata requests, and the NCBI search behind
+  DOI to PMID conversion, skipping the throttle.
+
+- Fixed requests without a timeout, so a stalled connection could hang the
+  call. A request now fails after 60 seconds and gives `NA` with a warning.
+
 ## New features
 
 - Added `from = "auto"` to `id_convert()`. It infers the source type like
@@ -21,6 +46,10 @@
   `type = "arxiv"`, arXiv DOIs such as `10.48550/arXiv.2101.00001` are
   accepted too. The definitions vignette of scholid lists the forms of each
   type.
+
+- Added a User-Agent to every request, such as
+  `scholidonline/0.3.0 (+https://thomas-rauter.github.io/scholidonline/)`,
+  so that the services can tell which client sends them requests.
 
 ## Dependencies
 

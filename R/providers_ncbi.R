@@ -91,7 +91,7 @@
 }
 
 
-#' NCBI: check whether PMIDs exist using one batch request
+#' NCBI: check whether PMIDs exist in batch requests
 #'
 #' @param x A character vector of normalized PMID strings.
 #' @param ... Passed to NCBI E-utilities.
@@ -107,6 +107,18 @@
 ) {
   if (!is.character(x)) {
     stop("`x` must be a character vector.", call. = FALSE)
+  }
+  
+  if (length(x) > .scholidonline_max_ids$ncbi) {
+    return(
+      .scholidonline_in_chunks(
+        x = x,
+        size = .scholidonline_max_ids$ncbi,
+        fun = .exists_pmid_ncbi_batch,
+        ...,
+        quiet = quiet
+      )
+    )
   }
   
   out <- rep(NA, length(x))
@@ -170,7 +182,7 @@
 }
 
 
-#' NCBI: check whether PMCIDs exist using one batch request
+#' NCBI: check whether PMCIDs exist in batch requests
 #'
 #' @param x A character vector of normalized PMCID strings.
 #' @param ... Passed to PMC ID Converter.
@@ -186,6 +198,18 @@
 ) {
   if (!is.character(x)) {
     stop("`x` must be a character vector.", call. = FALSE)
+  }
+  
+  if (length(x) > .scholidonline_max_ids$ncbi) {
+    return(
+      .scholidonline_in_chunks(
+        x = x,
+        size = .scholidonline_max_ids$ncbi,
+        fun = .exists_pmcid_ncbi_batch,
+        ...,
+        quiet = quiet
+      )
+    )
   }
   
   out <- rep(NA, length(x))
@@ -280,22 +304,9 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
   
-  url <- paste0(
-    "https://www.ncbi.nlm.nih.gov/pmc/utils/idconv/v1.0/?ids=",
-    utils::URLencode(
-      x,
-      reserved = TRUE
-    ),
-    "&format=json"
-  )
-  
-  json <- .scholidonline_http_get_json(
-    url = url,
-    quiet = quiet,
-    provider_label = "NCBI",
-    before_request = function() {
-      .ncbi_rate_limit(quiet = quiet)
-    }
+  json <- .scholidonline_pmc_idconv(
+    ids = x,
+    quiet = quiet
   )
 
   if (is.null(json)) {
@@ -366,22 +377,9 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
   
-  url <- paste0(
-    "https://www.ncbi.nlm.nih.gov/pmc/utils/idconv/v1.0/?ids=",
-    utils::URLencode(
-      x,
-      reserved = TRUE
-    ),
-    "&format=json"
-  )
-  
-  json <- .scholidonline_http_get_json(
-    url = url,
-    quiet = quiet,
-    provider_label = "NCBI",
-    before_request = function() {
-      .ncbi_rate_limit(quiet = quiet)
-    }
+  json <- .scholidonline_pmc_idconv(
+    ids = x,
+    quiet = quiet
   )
 
   if (is.null(json)) {
@@ -432,11 +430,12 @@
 }
 
 
-#' NCBI: return linked identifiers using one batch request
+#' NCBI: return linked identifiers in batch requests
 #'
 #' @description
-#' Provider adapter retrieving identifiers linked to PMIDs or PMCIDs using one
-#' NCBI ID Converter API request.
+#' Provider adapter retrieving identifiers linked to PMIDs or PMCIDs with the
+#' NCBI ID Converter API, one request per chunk of
+#' `.scholidonline_max_ids$ncbi` identifiers.
 #'
 #' @param x A character vector of normalized PMID or PMCID strings.
 #' @param ... Unused.
@@ -470,6 +469,19 @@
     stop("`x` must be a character vector.", call. = FALSE)
   }
   
+  if (length(x) > .scholidonline_max_ids$ncbi) {
+    return(
+      .scholidonline_in_chunks(
+        x = x,
+        size = .scholidonline_max_ids$ncbi,
+        fun = .links_ncbi_idconv_batch,
+        query_type = query_type,
+        ...,
+        quiet = quiet
+      )
+    )
+  }
+  
   valid <- !is.na(x) & nzchar(x)
   
   if (!any(valid)) {
@@ -478,22 +490,9 @@
   
   x_valid <- x[valid]
   
-  url <- paste0(
-    "https://www.ncbi.nlm.nih.gov/pmc/utils/idconv/v1.0/?ids=",
-    utils::URLencode(
-      paste(x_valid, collapse = ","),
-      reserved = TRUE
-    ),
-    "&format=json"
-  )
-  
-  json <- .scholidonline_http_get_json(
-    url = url,
-    quiet = quiet,
-    provider_label = "NCBI",
-    before_request = function() {
-      .ncbi_rate_limit(quiet = quiet)
-    }
+  json <- .scholidonline_pmc_idconv(
+    ids = paste(x_valid, collapse = ","),
+    quiet = quiet
   )
 
   if (is.null(json)) {
@@ -565,7 +564,7 @@
 }
 
 
-#' NCBI: return identifiers linked to PMIDs using one batch request
+#' NCBI: return identifiers linked to PMIDs in batch requests
 #'
 #' @param x A character vector of normalized PMID strings.
 #' @param ... Unused.
@@ -589,7 +588,7 @@
 }
 
 
-#' NCBI: return identifiers linked to PMCIDs using one batch request
+#' NCBI: return identifiers linked to PMCIDs in batch requests
 #'
 #' @param x A character vector of normalized PMCID strings.
 #' @param ... Unused.
@@ -637,23 +636,13 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
   
-  url <- paste0(
-    "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi",
-    "?db=pubmed&id=",
-    utils::URLencode(
-      x,
-      reserved = TRUE
+  obj <- .scholidonline_http_json(
+    url = .scholidonline_url(
+      base = .scholidonline_endpoint$ncbi_esummary,
+      query = list(db = "pubmed", id = x, retmode = "json")
     ),
-    "&retmode=json"
-  )
-  
-  obj <- .scholidonline_http_get_json(
-    url = url,
+    service = "ncbi",
     quiet = quiet,
-    provider_label = "NCBI",
-    before_request = function() {
-      .ncbi_rate_limit(quiet = quiet)
-    },
     simplifyVector = TRUE
   )
 
@@ -694,11 +683,12 @@
 }
 
 
-#' NCBI: retrieve metadata for PMIDs using one batch request
+#' NCBI: retrieve metadata for PMIDs in batch requests
 #'
 #' @description
-#' Provider implementation for retrieving metadata for multiple PMIDs using
-#' one NCBI E-utilities (esummary) API request.
+#' Provider implementation for retrieving metadata for multiple PMIDs with
+#' NCBI E-utilities (esummary), one request per chunk of
+#' `.scholidonline_max_ids$ncbi` PMIDs.
 #'
 #' @param x A character vector of normalized PMID strings.
 #' @param ... Unused.
@@ -719,6 +709,18 @@
     stop("`x` must be a character vector.", call. = FALSE)
   }
   
+  if (length(x) > .scholidonline_max_ids$ncbi) {
+    return(
+      .scholidonline_in_chunks(
+        x = x,
+        size = .scholidonline_max_ids$ncbi,
+        fun = .meta_pmid_ncbi_batch,
+        ...,
+        quiet = quiet
+      )
+    )
+  }
+  
   valid <- !is.na(x) & nzchar(x)
   
   if (!any(valid)) {
@@ -727,23 +729,17 @@
   
   x_valid <- x[valid]
   
-  url <- paste0(
-    "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi",
-    "?db=pubmed&id=",
-    utils::URLencode(
-      paste(x_valid, collapse = ","),
-      reserved = TRUE
+  obj <- .scholidonline_http_json(
+    url = .scholidonline_url(
+      base = .scholidonline_endpoint$ncbi_esummary,
+      query = list(
+        db = "pubmed",
+        id = paste(x_valid, collapse = ","),
+        retmode = "json"
+      )
     ),
-    "&retmode=json"
-  )
-  
-  obj <- .scholidonline_http_get_json(
-    url = url,
+    service = "ncbi",
     quiet = quiet,
-    provider_label = "NCBI",
-    before_request = function() {
-      .ncbi_rate_limit(quiet = quiet)
-    },
     simplifyVector = TRUE
   )
 
@@ -828,23 +824,13 @@
   
   key <- gsub("^PMC", "", x)
   
-  url <- paste0(
-    "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi",
-    "?db=pmc&id=",
-    utils::URLencode(
-      key,
-      reserved = TRUE
+  obj <- .scholidonline_http_json(
+    url = .scholidonline_url(
+      base = .scholidonline_endpoint$ncbi_esummary,
+      query = list(db = "pmc", id = key, retmode = "json")
     ),
-    "&retmode=json"
-  )
-  
-  obj <- .scholidonline_http_get_json(
-    url = url,
+    service = "ncbi",
     quiet = quiet,
-    provider_label = "NCBI",
-    before_request = function() {
-      .ncbi_rate_limit(quiet = quiet)
-    },
     simplifyVector = TRUE
   )
 
@@ -885,11 +871,12 @@
 }
 
 
-#' NCBI: retrieve metadata for PMCIDs using one batch request
+#' NCBI: retrieve metadata for PMCIDs in batch requests
 #'
 #' @description
-#' Provider implementation for retrieving metadata for multiple PMCIDs using
-#' one NCBI E-utilities (esummary) API request.
+#' Provider implementation for retrieving metadata for multiple PMCIDs with
+#' NCBI E-utilities (esummary), one request per chunk of
+#' `.scholidonline_max_ids$ncbi` PMCIDs.
 #'
 #' @param x A character vector of normalized PMCID strings.
 #' @param ... Unused.
@@ -910,6 +897,18 @@
     stop("`x` must be a character vector.", call. = FALSE)
   }
   
+  if (length(x) > .scholidonline_max_ids$ncbi) {
+    return(
+      .scholidonline_in_chunks(
+        x = x,
+        size = .scholidonline_max_ids$ncbi,
+        fun = .meta_pmcid_ncbi_batch,
+        ...,
+        quiet = quiet
+      )
+    )
+  }
+  
   valid <- !is.na(x) & nzchar(x)
   
   if (!any(valid)) {
@@ -919,25 +918,18 @@
   x_valid <- x[valid]
   keys <- gsub("^PMC", "", x_valid)
   
-  url <- paste0(
-    "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi",
-    "?db=pmc&id=",
-    utils::URLencode(
-      paste(keys, collapse = ","),
-      reserved = TRUE
+  obj <- .scholidonline_http_json(
+    url = .scholidonline_url(
+      base = .scholidonline_endpoint$ncbi_esummary,
+      query = list(
+        db = "pmc",
+        id = paste(keys, collapse = ","),
+        retmode = "json"
+      )
     ),
-    "&retmode=json"
-  )
-  
-  obj <- .scholidonline_http_perform_json_body(
-    url = url,
+    service = "ncbi",
     quiet = quiet,
-    provider_label = "NCBI",
-    before_request = function() {
-      .ncbi_rate_limit(quiet = quiet)
-    },
-    simplifyVector = TRUE,
-    parse_failure_warn = "NCBI response could not be parsed as JSON."
+    simplifyVector = TRUE
   )
 
   if (is.null(obj)) {
@@ -1036,26 +1028,10 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
   
-  req <- .scholidonline_request(
-    "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi"
-  )
-  req <- .scholidonline_req_url_query(
-    req = req,
-    db = "pubmed",
+  js <- .scholidonline_esummary_pubmed(
     id = x,
-    retmode = "json",
-    !!!
-      list(...)
-  )
-
-  js <- .scholidonline_http_request_json(
-    req = req,
-    quiet = quiet,
-    provider_label = "NCBI",
-    before_request = function() {
-      .ncbi_rate_limit(quiet = quiet)
-    },
-    simplifyVector = FALSE
+    ...,
+    quiet = quiet
   )
 
   if (is.null(js)) {
@@ -1090,6 +1066,18 @@
 ) {
   if (!is.character(x)) {
     stop("`x` must be a character vector.", call. = FALSE)
+  }
+  
+  if (length(x) > .scholidonline_max_ids$ncbi) {
+    return(
+      .scholidonline_in_chunks(
+        x = x,
+        size = .scholidonline_max_ids$ncbi,
+        fun = .convert_pmid_to_doi_ncbi_batch,
+        ...,
+        quiet = quiet
+      )
+    )
   }
   
   out <- rep(NA_character_, length(x))
@@ -1151,26 +1139,11 @@
   
   term <- paste0("\"", x, "\"[DOI]")
   
-  req <- .scholidonline_request(
-    "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
-  )
-  req <- .scholidonline_req_url_query(
-    req = req,
+  js <- .scholidonline_esearch_entrez(
     db = "pubmed",
     term = term,
-    retmode = "json",
-    !!!
-      list(...)
-  )
-
-  js <- .scholidonline_http_perform_json_body(
-    req = req,
-    quiet = quiet,
-    provider_label = "NCBI",
-    before_request = function() {
-      .ncbi_rate_limit(quiet = quiet)
-    },
-    parse_failure_warn = "NCBI response could not be parsed as JSON."
+    ...,
+    quiet = quiet
   )
 
   if (is.null(js)) {
@@ -1205,6 +1178,18 @@
     stop("`x` must be a character vector.", call. = FALSE)
   }
   
+  if (length(x) > .scholidonline_max_ids$ncbi_doi_search) {
+    return(
+      .scholidonline_in_chunks(
+        x = x,
+        size = .scholidonline_max_ids$ncbi_doi_search,
+        fun = .convert_doi_to_pmid_ncbi_batch,
+        ...,
+        quiet = quiet
+      )
+    )
+  }
+  
   out <- rep(NA_character_, length(x))
   
   valid <- !is.na(x) & nzchar(x)
@@ -1222,24 +1207,12 @@
     "\"[DOI]"
   )
   
-  req <- .scholidonline_request(
-    "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
-  )
-  req <- .scholidonline_req_url_query(
-    req = req,
+  search <- .scholidonline_esearch_entrez(
     db = "pubmed",
     term = paste(terms, collapse = " OR "),
-    retmode = "json",
     retmax = length(x_valid),
-    !!!
-      list(...)
-  )
-
-  search <- .scholidonline_http_perform_json_body(
-    req = req,
-    quiet = quiet,
-    provider_label = "NCBI",
-    parse_failure_warn = "NCBI response could not be parsed as JSON."
+    ...,
+    quiet = quiet
   )
 
   if (is.null(search)) {
@@ -1312,25 +1285,10 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
   
-  req <- .scholidonline_request(
-    "https://www.ncbi.nlm.nih.gov/pmc/utils/idconv/v1.0/"
-  )
-  req <- .scholidonline_req_url_query(
-    req = req,
-    format = "json",
+  js <- .scholidonline_pmc_idconv(
     ids = x,
-    !!!
-      list(...)
-  )
-
-  js <- .scholidonline_http_request_json(
-    req = req,
-    quiet = quiet,
-    provider_label = "NCBI",
-    before_request = function() {
-      .ncbi_rate_limit(quiet = quiet)
-    },
-    simplifyVector = FALSE
+    ...,
+    quiet = quiet
   )
 
   if (is.null(js)) {
@@ -1369,25 +1327,10 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
   
-  req <- .scholidonline_request(
-    "https://www.ncbi.nlm.nih.gov/pmc/utils/idconv/v1.0/"
-  )
-  req <- .scholidonline_req_url_query(
-    req = req,
-    format = "json",
+  js <- .scholidonline_pmc_idconv(
     ids = x,
-    !!!
-      list(...)
-  )
-
-  js <- .scholidonline_http_request_json(
-    req = req,
-    quiet = quiet,
-    provider_label = "NCBI",
-    before_request = function() {
-      .ncbi_rate_limit(quiet = quiet)
-    },
-    simplifyVector = FALSE
+    ...,
+    quiet = quiet
   )
 
   if (is.null(js)) {
@@ -1426,25 +1369,10 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
   
-  req <- .scholidonline_request(
-    "https://www.ncbi.nlm.nih.gov/pmc/utils/idconv/v1.0/"
-  )
-  req <- .scholidonline_req_url_query(
-    req = req,
-    format = "json",
+  js <- .scholidonline_pmc_idconv(
     ids = x,
-    !!!
-      list(...)
-  )
-
-  js <- .scholidonline_http_request_json(
-    req = req,
-    quiet = quiet,
-    provider_label = "NCBI",
-    before_request = function() {
-      .ncbi_rate_limit(quiet = quiet)
-    },
-    simplifyVector = FALSE
+    ...,
+    quiet = quiet
   )
 
   if (is.null(js)) {
@@ -1483,25 +1411,10 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
   
-  req <- .scholidonline_request(
-    "https://www.ncbi.nlm.nih.gov/pmc/utils/idconv/v1.0/"
-  )
-  req <- .scholidonline_req_url_query(
-    req = req,
-    format = "json",
+  js <- .scholidonline_pmc_idconv(
     ids = x,
-    !!!
-      list(...)
-  )
-
-  js <- .scholidonline_http_request_json(
-    req = req,
-    quiet = quiet,
-    provider_label = "NCBI",
-    before_request = function() {
-      .ncbi_rate_limit(quiet = quiet)
-    },
-    simplifyVector = FALSE
+    ...,
+    quiet = quiet
   )
 
   if (is.null(js)) {
@@ -1715,6 +1628,20 @@
     stop(
       "`to` must be one of \"pmid\", \"pmcid\", or \"doi\".",
       call. = FALSE
+    )
+  }
+  
+  if (length(x) > .scholidonline_max_ids$ncbi) {
+    return(
+      .scholidonline_in_chunks(
+        x = x,
+        size = .scholidonline_max_ids$ncbi,
+        fun = .convert_ncbi_idconv_batch,
+        from = from,
+        to = to,
+        ...,
+        quiet = quiet
+      )
     )
   }
   

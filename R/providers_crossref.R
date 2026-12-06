@@ -15,23 +15,15 @@
   
   .scholidonline_check_scalar_chr(x = x)
   
-  url <- paste0(
-    "https://api.crossref.org/works/",
-    utils::URLencode(
-      x,
-      reserved = TRUE
-    )
+  url <- .scholidonline_url(
+    base = .scholidonline_endpoint$crossref_works,
+    path = x
   )
   
-  resp <- .scholidonline_http_get(
+  .scholidonline_http_exists(
     url = url,
+    service = "crossref",
     quiet = quiet
-  )
-
-  .scholidonline_http_exists_from_response(
-    resp = resp,
-    quiet = quiet,
-    provider_label = "Crossref"
   )
 }
 
@@ -59,18 +51,15 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
   
-  url <- paste0(
-    "https://api.crossref.org/works/",
-    utils::URLencode(
-      x,
-      reserved = TRUE
-    )
+  url <- .scholidonline_url(
+    base = .scholidonline_endpoint$crossref_works,
+    path = x
   )
   
-  json <- .scholidonline_http_get_json(
+  json <- .scholidonline_http_json(
     url = url,
+    service = "crossref",
     quiet = quiet,
-    provider_label = "Crossref",
     silent_404 = TRUE
   )
 
@@ -149,18 +138,15 @@
 ) {
   .scholidonline_check_scalar_chr(x = x)
   
-  url <- paste0(
-    "https://api.crossref.org/works/",
-    utils::URLencode(
-      x,
-      reserved = TRUE
-    )
+  url <- .scholidonline_url(
+    base = .scholidonline_endpoint$crossref_works,
+    path = x
   )
   
-  obj <- .scholidonline_http_get_json(
+  obj <- .scholidonline_http_json(
     url = url,
+    service = "crossref",
     quiet = quiet,
-    provider_label = "Crossref",
     silent_404 = TRUE,
     simplifyVector = TRUE
   )

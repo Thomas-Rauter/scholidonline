@@ -9,10 +9,10 @@
 #'
 #' @noRd
 .uniprot_api_url <- function(x) {
-  paste0(
-    "https://rest.uniprot.org/uniprotkb/",
-    utils::URLencode(x, reserved = TRUE),
-    "?format=json"
+  .scholidonline_url(
+    base = .scholidonline_endpoint$uniprot,
+    path = x,
+    query = list(format = "json")
   )
 }
 
@@ -32,9 +32,9 @@
     x <- as.character(accession)
   }
 
-  paste0(
-    "https://www.uniprot.org/uniprotkb/",
-    utils::URLencode(x, reserved = TRUE)
+  .scholidonline_url(
+    base = "https://www.uniprot.org/uniprotkb",
+    path = x
   )
 }
 
@@ -53,10 +53,10 @@
     quiet,
     silent_404 = TRUE
 ) {
-  .scholidonline_http_get_json(
+  .scholidonline_http_json(
     url = .uniprot_api_url(x),
+    service = "uniprot",
     quiet = quiet,
-    provider_label = "UniProt",
     silent_404 = silent_404
   )
 }

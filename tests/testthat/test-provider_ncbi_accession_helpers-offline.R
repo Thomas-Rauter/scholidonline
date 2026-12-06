@@ -1,16 +1,24 @@
-esummary_entrez_bindings <- function(result = list(ok = TRUE)) {
+entrez_http_bindings <- function(result = list(ok = TRUE)) {
   calls <- new.env(parent = emptyenv())
   calls$url <- NULL
-  calls$query <- NULL
-  calls$quiet <- NULL
   calls$rate_limit_quiet <- NULL
 
   list(
     bindings = list(
-      .scholidonline_req_json = function(url, query, quiet) {
+      .scholidonline_request = function(url) {
         calls$url <- url
-        calls$query <- query
-        calls$quiet <- quiet
+        structure(list(url = url), class = "fake_req")
+      },
+      .scholidonline_req_error = function(req, is_error) {
+        req
+      },
+      .scholidonline_req_perform_safe = function(req) {
+        structure(list(), class = "fake_resp")
+      },
+      .scholidonline_resp_status = function(resp) {
+        200L
+      },
+      .scholidonline_resp_body_json = function(resp, ...) {
         result
       },
       .ncbi_rate_limit = function(quiet = FALSE) {
@@ -27,7 +35,7 @@ esummary_entrez_bindings <- function(result = list(ok = TRUE)) {
 testthat::test_that(
   ".scholidonline_esummary_entrez() builds the expected ESummary request",
   {
-    mock <- esummary_entrez_bindings()
+    mock <- entrez_http_bindings()
 
     do.call(
       testthat::local_mocked_bindings,
@@ -43,17 +51,11 @@ testthat::test_that(
     testthat::expect_identical(out, list(ok = TRUE))
     testthat::expect_identical(
       mock$calls$url,
-      "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi"
-    )
-    testthat::expect_identical(
-      mock$calls$query,
-      list(
-        db = "sra",
-        id = "SRR1234567",
-        retmode = "json"
+      paste0(
+        "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi",
+        "?db=sra&id=SRR1234567&retmode=json"
       )
     )
-    testthat::expect_true(mock$calls$quiet)
     testthat::expect_true(mock$calls$rate_limit_quiet)
   }
 )
@@ -62,7 +64,7 @@ testthat::test_that(
 testthat::test_that(
   ".scholidonline_esummary_entrez() forwards extra query parameters",
   {
-    mock <- esummary_entrez_bindings()
+    mock <- entrez_http_bindings()
 
     do.call(
       testthat::local_mocked_bindings,
@@ -77,18 +79,14 @@ testthat::test_that(
     )
 
     testthat::expect_identical(
-      mock$calls$query$db,
-      "bioproject"
+      mock$calls$url,
+      paste0(
+        "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi",
+        "?db=bioproject&id=PRJNA257197,PRJEB12345&retmode=json",
+        "&tool=scholidonline"
+      )
     )
-    testthat::expect_identical(
-      mock$calls$query$id,
-      c("PRJNA257197", "PRJEB12345")
-    )
-    testthat::expect_identical(
-      mock$calls$query$tool,
-      "scholidonline"
-    )
-    testthat::expect_false(mock$calls$quiet)
+    testthat::expect_false(mock$calls$rate_limit_quiet)
   }
 )
 
@@ -118,28 +116,6 @@ testthat::test_that(
     )
   }
 )
-
-
-esearch_entrez_bindings <- function(result = list(ok = TRUE)) {
-  calls <- new.env(parent = emptyenv())
-  calls$url <- NULL
-  calls$query <- NULL
-
-  list(
-    bindings = list(
-      .scholidonline_req_json = function(url, query, quiet) {
-        calls$url <- url
-        calls$query <- query
-        result
-      },
-      .ncbi_rate_limit = function(quiet = FALSE) {
-        invisible(NULL)
-      },
-      .package = "scholidonline"
-    ),
-    calls = calls
-  )
-}
 
 
 accession_fetch_bindings <- function(
@@ -188,7 +164,7 @@ accession_fetch_bindings <- function(
 testthat::test_that(
   ".scholidonline_esearch_entrez() builds the expected ESearch request",
   {
-    mock <- esearch_entrez_bindings()
+    mock <- entrez_http_bindings()
 
     do.call(
       testthat::local_mocked_bindings,
@@ -204,16 +180,12 @@ testthat::test_that(
     testthat::expect_identical(out, list(ok = TRUE))
     testthat::expect_identical(
       mock$calls$url,
-      "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
-    )
-    testthat::expect_identical(
-      mock$calls$query,
-      list(
-        db = "sra",
-        term = "SRR1234567",
-        retmode = "json"
+      paste0(
+        "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
+        "?db=sra&term=SRR1234567&retmode=json"
       )
     )
+    testthat::expect_true(mock$calls$rate_limit_quiet)
   }
 )
 

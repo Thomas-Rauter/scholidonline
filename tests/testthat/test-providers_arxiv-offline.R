@@ -38,6 +38,9 @@ arxiv_http_bindings <- function(
     .scholidonline_resp_body_string = function(resp, ...) {
       body_string
     },
+    .arxiv_rate_limit = function(quiet = FALSE) {
+      invisible(NULL)
+    },
     .package = "scholidonline"
   )
 }

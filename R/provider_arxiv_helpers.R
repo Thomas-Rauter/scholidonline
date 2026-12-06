@@ -10,17 +10,9 @@
     stop("`x` must be a character vector.", call. = FALSE)
   }
   
-  query <- paste0(
-    "id_list=",
-    paste(
-      utils::URLencode(x, reserved = TRUE),
-      collapse = ","
-    )
-  )
-  
-  paste0(
-    "https://export.arxiv.org/api/query?",
-    query
+  .scholidonline_url(
+    base = .scholidonline_endpoint$arxiv_query,
+    query = list(id_list = x)
   )
 }
 
@@ -63,12 +55,10 @@
   resp <- NULL
 
   repeat {
-    resp <- .scholidonline_http_get(
+    resp <- .scholidonline_http_perform(
       url = url,
-      quiet = quiet,
-      before_request = function() {
-        .arxiv_rate_limit(quiet = quiet)
-      }
+      service = "arxiv",
+      quiet = quiet
     )
 
     if (is.null(resp)) {
@@ -217,12 +207,12 @@
 }
 
 
-#' arXiv: check whether arXiv identifiers exist using one batch request
+#' arXiv: check whether arXiv identifiers exist in batch requests
 #'
 #' @description
-#' Performs one arXiv API request for a vector of normalized arXiv identifiers
-#' and returns one logical value per input. Missing and empty inputs are returned
-#' as `NA`.
+#' Performs one arXiv API request per chunk of `.scholidonline_max_ids$arxiv`
+#' normalized arXiv identifiers and returns one logical value per input.
+#' Missing and empty inputs are returned as `NA`.
 #'
 #' @param x A character vector of normalized arXiv identifiers.
 #' @param ... Unused.
@@ -240,6 +230,17 @@
   
   if (!is.character(x)) {
     stop("`x` must be a character vector.", call. = FALSE)
+  }
+  
+  if (length(x) > .scholidonline_max_ids$arxiv) {
+    return(
+      .scholidonline_in_chunks(
+        x = x,
+        size = .scholidonline_max_ids$arxiv,
+        fun = .exists_arxiv_arxiv_batch,
+        quiet = quiet
+      )
+    )
   }
   
   out <- rep(NA, length(x))
@@ -418,11 +419,12 @@
 }
 
 
-#' arXiv: retrieve metadata using one batch request
+#' arXiv: retrieve metadata in batch requests
 #'
 #' @description
-#' Performs one arXiv API request for a vector of normalized arXiv identifiers
-#' and returns one provider metadata row per resolvable arXiv record.
+#' Performs one arXiv API request per chunk of `.scholidonline_max_ids$arxiv`
+#' normalized arXiv identifiers and returns one provider metadata row per
+#' resolvable arXiv record.
 #'
 #' @param x A character vector of normalized arXiv identifiers.
 #' @param ... Unused.
@@ -440,6 +442,17 @@
   
   if (!is.character(x)) {
     stop("`x` must be a character vector.", call. = FALSE)
+  }
+  
+  if (length(x) > .scholidonline_max_ids$arxiv) {
+    return(
+      .scholidonline_in_chunks(
+        x = x,
+        size = .scholidonline_max_ids$arxiv,
+        fun = .meta_arxiv_arxiv_batch,
+        quiet = quiet
+      )
+    )
   }
   
   valid <- !is.na(x) & nzchar(x)
@@ -592,11 +605,12 @@
 }
 
 
-#' arXiv: return linked identifiers using one batch request
+#' arXiv: return linked identifiers in batch requests
 #'
 #' @description
-#' Performs one arXiv API request for a vector of normalized arXiv identifiers
-#' and returns linked identifiers exposed by arXiv records.
+#' Performs one arXiv API request per chunk of `.scholidonline_max_ids$arxiv`
+#' normalized arXiv identifiers and returns linked identifiers exposed by
+#' arXiv records.
 #'
 #' @param x A character vector of normalized arXiv identifiers.
 #' @param ... Unused.
@@ -615,6 +629,17 @@
   
   if (!is.character(x)) {
     stop("`x` must be a character vector.", call. = FALSE)
+  }
+  
+  if (length(x) > .scholidonline_max_ids$arxiv) {
+    return(
+      .scholidonline_in_chunks(
+        x = x,
+        size = .scholidonline_max_ids$arxiv,
+        fun = .links_arxiv_arxiv_batch,
+        quiet = quiet
+      )
+    )
   }
   
   valid <- !is.na(x) & nzchar(x)

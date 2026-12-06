@@ -1,7 +1,13 @@
-# These wrappers where made to make the offline testing much easier. 
+# Thin wrappers around httr2. This is the only file that calls httr2, so the
+# offline tests can replace any step of a request by mocking these functions.
+# The rest of the HTTP layer is in http_helpers.R.
 
 
 #' HTTP request wrapper
+#'
+#' @description
+#' Creates a request with the package's User-Agent and timeout, so every
+#' request the package sends carries both.
 #'
 #' @param url A single URL string.
 #'
@@ -9,28 +15,15 @@
 #'
 #' @noRd
 .scholidonline_request <- function(url) {
-  httr2::request(url)
-}
+  req <- httr2::request(url)
+  req <- httr2::req_user_agent(
+    req = req,
+    string = .scholidonline_user_agent()
+  )
 
-
-#' HTTP query wrapper
-#'
-#' @param req An httr2 request object.
-#' @param ... Query parameters.
-#'
-#' @return An httr2 request object.
-#'
-#' @noRd
-.scholidonline_req_url_query <- function(
-    req,
-    ...
-) {
-  query <- rlang::list2(...)
-  
-  httr2::req_url_query(
-    .req = req,
-    !!!
-      query
+  httr2::req_timeout(
+    req = req,
+    seconds = .scholidonline_http_timeout
   )
 }
 

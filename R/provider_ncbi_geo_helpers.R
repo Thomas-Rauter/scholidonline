@@ -89,7 +89,7 @@
 .ncbi_geo_record_url <- function(x) {
   paste0(
     "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=",
-    utils::URLencode(x, reserved = TRUE)
+    .scholidonline_url_encode(x)
   )
 }
 

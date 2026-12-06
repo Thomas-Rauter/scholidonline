@@ -52,10 +52,14 @@ for the whole vector; otherwise it calls the dispatcher once per element.
 Dispatchers (`R/dispatchers_*.R`) resolve `provider = "auto"` and call
 provider functions (`R/providers_*.R`, helpers in `R/provider_*_helpers.R`)
 named `.<operation>_<type>_<provider>`, such as `.exists_doi_crossref` (a `.`
-in a provider name becomes `_`, as in `.exists_doi_doi_org`). Providers send
-requests through `R/http_helpers.R` or `.scholidonline_req_json()`
-(`R/provider_helpers.R`), throttle with `R/rate_limit.R`, and reach httr2 only
-through the thin wrappers in `R/http-wrappers.R`. Consequences:
+in a provider name becomes `_`, as in `.exists_doi_doi_org`). Providers build
+URLs with `.scholidonline_url()`, which percent-encodes every identifier, and
+send every request through the HTTP layer in `R/http_helpers.R`. Its
+`.scholidonline_http_perform()` waits if the service has a throttle in
+`R/rate_limit.R`, gives the request the package's User-Agent and a timeout,
+and turns a failed request into `NULL`. Batch providers split long inputs with
+`.scholidonline_in_chunks()`. The layer reaches httr2 only through the thin
+wrappers in `R/http-wrappers.R`. Consequences:
 
 - A dispatcher's name is its registration, and each provider the registry
   lists needs a provider function of that name. `test-registry-offline.R`
@@ -63,14 +67,17 @@ through the thin wrappers in `R/http-wrappers.R`. Consequences:
   renamed, missing or unregistered one fails there, not at run time.
 - Adding a `<dispatcher>_batch` function changes which code path runs. The
   batch path and the per-element path must give the same results.
+- A request sent any other way misses the throttle, the User-Agent and the
+  timeout. `test-http_helpers-offline.R` sends a request for every provider
+  and operation in the registry and checks all three.
 - `R/http-wrappers.R` is the only file that calls httr2, and the offline
   tests mock its functions. Code that calls httr2 anywhere else can't be
   mocked that way, and its offline tests fail at the network guard (see
   "Invariants").
 
-The 0.3.0 cycle replaces the two engines and the HTTP paths with one engine
-and one HTTP layer (see "Road to 1.0" in `CONTEXT.md`). Whoever changes this
-structure updates this section in the same change.
+The 0.3.0 cycle replaces the two engines with one engine (see "Road to 1.0"
+in `CONTEXT.md`). Whoever changes this structure updates this section in the
+same change.
 
 ## Commands
 
@@ -111,7 +118,10 @@ them.
   the call. It gives `NA` and a warning, unless `quiet = TRUE`. Invalid
   arguments abort.
 - Be polite to the services: batch where a service accepts several
-  identifiers per request, and throttle every request with `R/rate_limit.R`.
+  identifiers per request, in chunks no larger than it allows
+  (`.scholidonline_max_ids`), and send every request through
+  `.scholidonline_http_perform()`, which applies the service's throttle from
+  `R/rate_limit.R`.
 - Offline tests never touch the network. `tests/testthat/setup-network-guard.R`
   turns every request a test doesn't mock into an error and a warning that
   name the URL. Tests that need the network go in files ending in
@@ -161,7 +171,11 @@ in order:
    operations and their providers, the default first.
 2. The dispatchers in `R/dispatchers_*.R`, and the provider functions in
    `R/providers_<provider>.R` with their helpers in
-   `R/provider_<provider>_helpers.R`.
+   `R/provider_<provider>_helpers.R`. A new service also needs its base URL
+   in `.scholidonline_endpoint` and its name in
+   `.scholidonline_service_labels` (`R/http_helpers.R`), its host in the
+   request test in `test-http_helpers-offline.R`, and, if it publishes a rate
+   limit, a throttle in `R/rate_limit.R`.
 3. Offline tests for the providers and dispatchers with mocked responses
    copied from real ones, a live test, and the expected values in
    `test-scholidonline_capabilities-offline.R`.

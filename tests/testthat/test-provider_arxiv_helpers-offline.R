@@ -147,8 +147,8 @@ testthat::test_that("arXiv query retries once after HTTP 429", {
   )
 
   testthat::local_mocked_bindings(
-    .scholidonline_http_get = function(url, quiet, before_request) {
-      before_request()
+    .scholidonline_http_perform = function(url, service, quiet, ...) {
+      testthat::expect_identical(service, "arxiv")
       attempts <<- attempts + 1L
       structure(
         list(attempt = attempts),
