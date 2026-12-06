@@ -1,6 +1,7 @@
-mock_scalar_chr_check <- function() {
+mock_scalar_chr_check <- function(env = parent.frame()) {
   testthat::local_mocked_bindings(
-    .scholidonline_check_scalar_chr = function(x) invisible(x)
+    .scholidonline_check_scalar_chr = function(x) invisible(x),
+    .env = env
   )
 }
 
@@ -242,9 +243,10 @@ testthat::test_that(
 )
 
 
-mock_scalar_chr_check <- function() {
+mock_scalar_chr_check <- function(env = parent.frame()) {
   testthat::local_mocked_bindings(
-    .scholidonline_check_scalar_chr = function(x) invisible(x)
+    .scholidonline_check_scalar_chr = function(x) invisible(x),
+    .env = env
   )
 }
 

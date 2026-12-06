@@ -895,9 +895,10 @@ testthat::test_that(
 
 # tests/testthat/test-providers_epmc.R
 
-mock_scalar_chr_check <- function() {
+mock_scalar_chr_check <- function(env = parent.frame()) {
   testthat::local_mocked_bindings(
-    .scholidonline_check_scalar_chr = function(x) invisible(x)
+    .scholidonline_check_scalar_chr = function(x) invisible(x),
+    .env = env
   )
 }
 
@@ -908,7 +909,7 @@ make_resp <- function(status = 200L, body = list()) {
   )
 }
 
-mock_httr2 <- function(resp = NULL) {
+mock_httr2 <- function(resp = NULL, env = parent.frame()) {
   testthat::local_mocked_bindings(
     request = function(url) list(url = url),
     req_error = function(req, is_error) req,
@@ -922,7 +923,8 @@ mock_httr2 <- function(resp = NULL) {
     resp_body_json = function(resp, simplifyVector = TRUE) {
       resp$body
     },
-    .package = "httr2"
+    .package = "httr2",
+    .env = env
   )
 }
 

@@ -1,5 +1,5 @@
 epmc_live_fixture <- function() {
-  skip_if_no_internet_for_live_tests()
+  skip_if_no_internet_for_live_tests(env = parent.frame())
   
   pmcid <- "PMC2808187"
   out <- .meta_pmcid_epmc(pmcid, quiet = TRUE)

@@ -61,8 +61,9 @@ through the thin wrappers in `R/http-wrappers.R`. Consequences:
 - Adding a `<dispatcher>_batch` function changes which code path runs. The
   batch path and the per-element path must give the same results.
 - `R/http-wrappers.R` is the only file that calls httr2, and the offline
-  tests mock its functions. Calling httr2 anywhere else makes offline tests
-  reach the network.
+  tests mock its functions. Code that calls httr2 anywhere else can't be
+  mocked that way, and its offline tests fail at the network guard (see
+  "Invariants").
 
 The 0.3.0 cycle replaces the two engines and the HTTP paths with one engine
 and one HTTP layer (see "Road to 1.0" in `CONTEXT.md`). Whoever changes this
@@ -108,9 +109,13 @@ them.
   arguments abort.
 - Be polite to the services: batch where a service accepts several
   identifiers per request, and throttle every request with `R/rate_limit.R`.
-- Offline tests never touch the network. Tests that need it go in files
-  ending in `-online.R` and start with `skip_if_no_internet_for_live_tests()`
-  (`tests/testthat/helpers.R`).
+- Offline tests never touch the network. `tests/testthat/setup-network-guard.R`
+  turns every request a test doesn't mock into an error and a warning that
+  name the URL. Tests that need the network go in files ending in
+  `-online.R` and start with `skip_if_no_internet_for_live_tests()`
+  (`tests/testthat/helpers.R`), which lets that test, and only that test,
+  send requests. A fixture function that calls it passes
+  `env = parent.frame()`.
 - Never loosen or delete a test of exported behaviour to make a change pass;
   stop and ask. Tests of an internal function may go when a refactor removes
   that function, if a test of exported behaviour still covers what they
@@ -135,6 +140,10 @@ Match the surrounding code; `R/input_validation.R` is a good reference.
 - Tests call `testthat::` explicitly, mock with
   `testthat::local_mocked_bindings()`, and live in `test-<area>-offline.R` or
   `test-<area>-online.R`.
+- A helper function that sets mocks for the test calling it takes
+  `env = parent.frame()` and passes `.env = env` to
+  `local_mocked_bindings()`. Without that, the mocks end when the helper
+  returns.
 
 ## Recipes
 

@@ -13,11 +13,15 @@ scalar_check_bindings <- function() {
 }
 
 
-geo_esummary_bindings <- function(result = NULL) {
+geo_esummary_bindings <- function(
+    result = NULL,
+    search_result = NULL
+) {
   calls <- new.env(parent = emptyenv())
   calls$db <- NULL
   calls$id <- NULL
   calls$quiet <- NULL
+  calls$search_term <- NULL
 
   list(
     bindings = list(
@@ -32,9 +36,33 @@ geo_esummary_bindings <- function(result = NULL) {
         calls$quiet <- quiet
         result
       },
+      # Reached when `result` holds no record for the accession, through
+      # the ESearch fallback in .ncbi_accession_fetch_esummary(). The
+      # default NULL stands for a failed request.
+      .scholidonline_esearch_entrez = function(
+          db,
+          term,
+          ...,
+          quiet = FALSE
+      ) {
+        calls$search_term <- term
+        search_result
+      },
       .package = "scholidonline"
     ),
     calls = calls
+  )
+}
+
+
+geo_esearch_no_hits_json <- function() {
+  list(
+    esearchresult = list(
+      count = "0",
+      retmax = "0",
+      retstart = "0",
+      idlist = list()
+    )
   )
 }
 
@@ -173,7 +201,8 @@ testthat::test_that(
     do.call(
       testthat::local_mocked_bindings,
       geo_esummary_bindings(
-        result = list(result = list(uids = character()))
+        result = list(result = list(uids = character())),
+        search_result = geo_esearch_no_hits_json()
       )$bindings
     )
 
