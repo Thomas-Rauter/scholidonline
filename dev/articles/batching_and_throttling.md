@@ -49,8 +49,8 @@ vapply(
 )
 ```
 
-    ## Waiting 0.07 seconds before NCBI request.
-    ## Waiting 0.25 seconds before NCBI request.
+    ## Waiting 0.08 seconds before NCBI request.
+    ## Waiting 0.22 seconds before NCBI request.
 
     ##  31452104 999999999 
     ##      TRUE     FALSE
@@ -83,10 +83,9 @@ scholidonline::id_exists(
 )
 ```
 
-    ## Waiting 0.19 seconds before NCBI request.
+    ## Waiting 0.2 seconds before NCBI request.
 
-    ## Warning: HTTP request failed (429):
-    ## https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi
+    ## Warning: NCBI request returned HTTP 429.
 
     ## [1] NA NA NA
 
@@ -103,16 +102,16 @@ scholidonline::id_metadata(
 )
 ```
 
-    ## Waiting 0.23 seconds before NCBI request.
+    ## Waiting 0.22 seconds before NCBI request.
 
     ##       input type provider                               title year
     ## 1  31452104 pmid     ncbi Molegro Virtual Docker for Docking. 2019
     ## 2 999999999 pmid     <NA>                                <NA>   NA
     ## 3      <NA> pmid     <NA>                                <NA>   NA
-    ##          container  doi     pmid pmcid
-    ## 1 Methods Mol Biol <NA> 31452104  <NA>
-    ## 2             <NA> <NA>     <NA>  <NA>
-    ## 3             <NA> <NA>     <NA>  <NA>
+    ##          container                          doi     pmid pmcid
+    ## 1 Methods Mol Biol 10.1007/978-1-4939-9752-7_10 31452104  <NA>
+    ## 2             <NA>                         <NA>     <NA>  <NA>
+    ## 3             <NA>                         <NA>     <NA>  <NA>
     ##                                         url
     ## 1 https://pubmed.ncbi.nlm.nih.gov/31452104/
     ## 2                                      <NA>
@@ -130,11 +129,11 @@ scholidonline::id_links(
 )
 ```
 
-    ## Waiting 0.2 seconds before NCBI request.
+    ## Waiting 0.05 seconds before NCBI request.
 
     ##        query query_type linked_type                    linked_id provider
     ## 1 PMC6784763      pmcid        pmid                     31469695     ncbi
-    ## 3 PMC6784763      pmcid         doi 10.1097/EDE.0000000000001091     ncbi
+    ## 2 PMC6784763      pmcid         doi 10.1097/EDE.0000000000001091     ncbi
 
 And
 [`id_convert()`](https://thomas-rauter.github.io/scholidonline/reference/id_convert.md)
@@ -163,7 +162,18 @@ For example, batching is used for selected arXiv operations and for
 selected NCBI-backed PMID, PMCID, and DOI operations. These include
 existence checks, metadata retrieval, linked-identifier lookup, and
 supported identifier conversions where the provider response can be
-mapped safely back to the input vector.
+mapped safely back to the input vector. Services limit how many
+identifiers one request may carry, so a long vector is sent in several
+such requests.
+
+In a vector that mixes types, such as a column of PMIDs and PMCIDs read
+with `type = "auto"`, each type’s identifiers are batched together. An
+identifier that appears more than once in the vector is looked up once.
+
+With `provider = "auto"`, identifiers that the first service has no
+answer for go to the next one, which may not accept batches. PMIDs and
+PMCIDs that NCBI has no answer for, for example, go to Europe PMC, one
+throttled request at a time. Name a provider to ask only that one.
 
 NCBI accession types such as GEO, BioProject, RefSeq, SRA, and genome
 assembly use scalar Entrez ESummary requests per identifier. Standalone

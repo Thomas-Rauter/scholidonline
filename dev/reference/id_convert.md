@@ -37,8 +37,11 @@ id_convert(
 - provider:
 
   A single provider string specifying which online service to use for
-  the conversion. Use `"auto"` to use the default provider for the
-  requested conversion. In most cases, `"auto"` is appropriate.
+  the conversion. Use `"auto"` to try the providers that
+  [`scholidonline_capabilities()`](https://thomas-rauter.github.io/scholidonline/reference/scholidonline_capabilities.md)
+  lists in `auto_providers` for the conversion, in order: an identifier
+  goes to the next provider only if the previous one gave `NA`. In most
+  cases, `"auto"` is appropriate.
 
 - ...:
 

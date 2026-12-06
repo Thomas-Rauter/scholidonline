@@ -55,48 +55,48 @@ out <- scholidonline::scholidonline_capabilities()
 knitr::kable(out)
 ```
 
-| type       | operation | target | providers               | default_provider |
-|:-----------|:----------|:-------|:------------------------|:-----------------|
-| arxiv      | exists    | NA     | auto, arxiv             | arxiv            |
-| arxiv      | links     | NA     | auto, arxiv             | arxiv            |
-| arxiv      | meta      | NA     | auto, arxiv             | arxiv            |
-| assembly   | exists    | NA     | auto, ncbi              | ncbi             |
-| assembly   | meta      | NA     | auto, ncbi              | ncbi             |
-| bioproject | exists    | NA     | auto, ncbi              | ncbi             |
-| bioproject | meta      | NA     | auto, ncbi              | ncbi             |
-| doi        | exists    | NA     | auto, doi.org, crossref | doi.org          |
-| doi        | links     | NA     | auto, crossref          | crossref         |
-| doi        | meta      | NA     | auto, crossref, doi.org | crossref         |
-| doi        | convert   | pmid   | auto, ncbi, epmc        | ncbi             |
-| doi        | convert   | pmcid  | auto, ncbi, epmc        | ncbi             |
-| geo        | exists    | NA     | auto, ncbi              | ncbi             |
-| geo        | meta      | NA     | auto, ncbi              | ncbi             |
-| openalex   | exists    | NA     | auto, openalex          | openalex         |
-| openalex   | links     | NA     | auto, openalex          | openalex         |
-| openalex   | meta      | NA     | auto, openalex          | openalex         |
-| openalex   | convert   | doi    | auto, openalex          | openalex         |
-| openalex   | convert   | pmid   | auto, openalex          | openalex         |
-| orcid      | exists    | NA     | auto, orcid             | orcid            |
-| orcid      | links     | NA     | auto, orcid             | orcid            |
-| orcid      | meta      | NA     | auto, orcid             | orcid            |
-| pmcid      | exists    | NA     | auto, ncbi, epmc        | ncbi             |
-| pmcid      | links     | NA     | auto, ncbi, epmc        | ncbi             |
-| pmcid      | meta      | NA     | auto, ncbi, epmc        | ncbi             |
-| pmcid      | convert   | pmid   | auto, ncbi, epmc        | ncbi             |
-| pmcid      | convert   | doi    | auto, ncbi, epmc        | ncbi             |
-| pmid       | exists    | NA     | auto, ncbi, epmc        | ncbi             |
-| pmid       | links     | NA     | auto, ncbi, epmc        | ncbi             |
-| pmid       | meta      | NA     | auto, ncbi, epmc        | ncbi             |
-| pmid       | convert   | doi    | auto, ncbi, epmc        | ncbi             |
-| pmid       | convert   | pmcid  | auto, ncbi, epmc        | ncbi             |
-| refseq     | exists    | NA     | auto, ncbi              | ncbi             |
-| refseq     | meta      | NA     | auto, ncbi              | ncbi             |
-| ror        | exists    | NA     | auto, ror               | ror              |
-| ror        | meta      | NA     | auto, ror               | ror              |
-| sra        | exists    | NA     | auto, ncbi              | ncbi             |
-| sra        | meta      | NA     | auto, ncbi              | ncbi             |
-| uniprot    | exists    | NA     | auto, uniprot           | uniprot          |
-| uniprot    | meta      | NA     | auto, uniprot           | uniprot          |
+| type | operation | target | providers | default_provider | auto_providers |
+|:---|:---|:---|:---|:---|:---|
+| arxiv | exists | NA | auto, arxiv | arxiv | arxiv |
+| arxiv | links | NA | auto, arxiv | arxiv | arxiv |
+| arxiv | meta | NA | auto, arxiv | arxiv | arxiv |
+| assembly | exists | NA | auto, ncbi | ncbi | ncbi |
+| assembly | meta | NA | auto, ncbi | ncbi | ncbi |
+| bioproject | exists | NA | auto, ncbi | ncbi | ncbi |
+| bioproject | meta | NA | auto, ncbi | ncbi | ncbi |
+| doi | exists | NA | auto, doi.org, crossref | doi.org | doi.org |
+| doi | links | NA | auto, crossref | crossref | crossref |
+| doi | meta | NA | auto, crossref, doi.org | crossref | crossref, doi.org |
+| doi | convert | pmid | auto, ncbi, epmc | ncbi | ncbi, epmc |
+| doi | convert | pmcid | auto, ncbi, epmc | ncbi | ncbi, epmc |
+| geo | exists | NA | auto, ncbi | ncbi | ncbi |
+| geo | meta | NA | auto, ncbi | ncbi | ncbi |
+| openalex | exists | NA | auto, openalex | openalex | openalex |
+| openalex | links | NA | auto, openalex | openalex | openalex |
+| openalex | meta | NA | auto, openalex | openalex | openalex |
+| openalex | convert | doi | auto, openalex | openalex | openalex |
+| openalex | convert | pmid | auto, openalex | openalex | openalex |
+| orcid | exists | NA | auto, orcid | orcid | orcid |
+| orcid | links | NA | auto, orcid | orcid | orcid |
+| orcid | meta | NA | auto, orcid | orcid | orcid |
+| pmcid | exists | NA | auto, ncbi, epmc | ncbi | ncbi, epmc |
+| pmcid | links | NA | auto, ncbi, epmc | ncbi | ncbi, epmc |
+| pmcid | meta | NA | auto, ncbi, epmc | ncbi | ncbi, epmc |
+| pmcid | convert | pmid | auto, ncbi, epmc | ncbi | ncbi, epmc |
+| pmcid | convert | doi | auto, ncbi, epmc | ncbi | ncbi, epmc |
+| pmid | exists | NA | auto, ncbi, epmc | ncbi | ncbi, epmc |
+| pmid | links | NA | auto, ncbi, epmc | ncbi | ncbi, epmc |
+| pmid | meta | NA | auto, ncbi, epmc | ncbi | ncbi, epmc |
+| pmid | convert | doi | auto, ncbi, epmc | ncbi | ncbi, epmc |
+| pmid | convert | pmcid | auto, ncbi, epmc | ncbi | ncbi, epmc |
+| refseq | exists | NA | auto, ncbi | ncbi | ncbi |
+| refseq | meta | NA | auto, ncbi | ncbi | ncbi |
+| ror | exists | NA | auto, ror | ror | ror |
+| ror | meta | NA | auto, ror | ror | ror |
+| sra | exists | NA | auto, ncbi | ncbi | ncbi |
+| sra | meta | NA | auto, ncbi | ncbi | ncbi |
+| uniprot | exists | NA | auto, uniprot | uniprot | uniprot |
+| uniprot | meta | NA | auto, uniprot | uniprot | uniprot |
 
 Not every supported type offers every operation. For example, ROR and
 UniProt support existence checks and metadata, while DOI and PMID also
@@ -108,13 +108,13 @@ out <- scholidonline::scholidonline_capabilities()
 knitr::kable(subset(out, type == "openalex"))
 ```
 
-|     | type     | operation | target | providers      | default_provider |
-|:----|:---------|:----------|:-------|:---------------|:-----------------|
-| 15  | openalex | exists    | NA     | auto, openalex | openalex         |
-| 16  | openalex | links     | NA     | auto, openalex | openalex         |
-| 17  | openalex | meta      | NA     | auto, openalex | openalex         |
-| 18  | openalex | convert   | doi    | auto, openalex | openalex         |
-| 19  | openalex | convert   | pmid   | auto, openalex | openalex         |
+|     | type     | operation | target | providers      | default_provider | auto_providers |
+|:----|:---------|:----------|:-------|:---------------|:-----------------|:---------------|
+| 15  | openalex | exists    | NA     | auto, openalex | openalex         | openalex       |
+| 16  | openalex | links     | NA     | auto, openalex | openalex         | openalex       |
+| 17  | openalex | meta      | NA     | auto, openalex | openalex         | openalex       |
+| 18  | openalex | convert   | doi    | auto, openalex | openalex         | openalex       |
+| 19  | openalex | convert   | pmid   | auto, openalex | openalex         | openalex       |
 
 ## Existence checks: `id_exists()`
 
@@ -237,10 +237,10 @@ out <- scholidonline::id_links(
 knitr::kable(out)
 ```
 
-|  | query | query_type | linked_type | linked_id | provider |
-|:---|:---|:---|:---|:---|:---|
-| 1 | PMC1234567 | pmcid | pmid | 7717779 | ncbi |
-| 3 | PMC1234567 | pmcid | doi | 10.1097/00000658-199503000-00007 | ncbi |
+| query      | query_type | linked_type | linked_id                        | provider |
+|:-----------|:-----------|:------------|:---------------------------------|:---------|
+| PMC1234567 | pmcid      | pmid        | 7717779                          | ncbi     |
+| PMC1234567 | pmcid      | doi         | 10.1097/00000658-199503000-00007 | ncbi     |
 
 The result is a long data.frame with one row per link. When no links are
 found, the same columns are returned with zero rows.
@@ -315,8 +315,12 @@ scholidonline::id_exists(
 #> [1] TRUE
 ```
 
-If `provider = "auto"` (default), a sensible registry is chosen
-automatically, potentially with fallback behavior.
+If `provider = "auto"` (default), each identifier goes to the providers
+in the `auto_providers` column of
+[`scholidonline_capabilities()`](https://thomas-rauter.github.io/scholidonline/reference/scholidonline_capabilities.md),
+in turn, until one has an answer for it. For example, a PMID that NCBI
+can’t check goes to Europe PMC, and a DOI that Crossref has no metadata
+for, such as a DataCite DOI from Zenodo or arXiv, goes to doi.org.
 
 Available providers depend on the identifier type and operation. Use
 [`scholidonline_capabilities()`](https://thomas-rauter.github.io/scholidonline/reference/scholidonline_capabilities.md)

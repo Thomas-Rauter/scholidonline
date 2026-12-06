@@ -31,8 +31,11 @@ id_exists(
 - provider:
 
   A single provider string specifying which online service to use for
-  the lookup. Use `"auto"` to use the default provider for the resolved
-  identifier type. In most cases, `"auto"` is appropriate.
+  the lookup. Use `"auto"` to try the providers that
+  [`scholidonline_capabilities()`](https://thomas-rauter.github.io/scholidonline/reference/scholidonline_capabilities.md)
+  lists in `auto_providers` for the identifier type, in order: an
+  identifier goes to the next provider only if the previous one gave
+  `NA`. In most cases, `"auto"` is appropriate.
 
 - ...:
 

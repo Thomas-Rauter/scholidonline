@@ -32,8 +32,11 @@ id_metadata(
 - provider:
 
   A single provider string specifying which online service to use. Use
-  `"auto"` to use the default provider for the resolved identifier type.
-  In most cases, `"auto"` is appropriate.
+  `"auto"` to try the providers that
+  [`scholidonline_capabilities()`](https://thomas-rauter.github.io/scholidonline/reference/scholidonline_capabilities.md)
+  lists in `auto_providers` for the identifier type, in order: an
+  identifier goes to the next provider only if the previous one returned
+  no metadata. In most cases, `"auto"` is appropriate.
 
 - fields:
 
@@ -100,10 +103,10 @@ separately.
   knitr::kable(out)
 #> 
 #> 
-#> |input      |type  |provider |title                                                    | year|container        |doi |pmid     |pmcid      |url                                                   |
-#> |:----------|:-----|:--------|:--------------------------------------------------------|----:|:----------------|:---|:--------|:----------|:-----------------------------------------------------|
-#> |31452104   |pmid  |ncbi     |Molegro Virtual Docker for Docking.                      | 2019|Methods Mol Biol |NA  |31452104 |NA         |https://pubmed.ncbi.nlm.nih.gov/31452104/             |
-#> |PMC6821181 |pmcid |ncbi     |Figure and caption extraction from biomedical documents. | 2019|Bioinformatics   |NA  |NA       |PMC6821181 |https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6821181/ |
+#> |input      |type  |provider |title                                                    | year|container        |doi                           |pmid     |pmcid      |url                                                   |
+#> |:----------|:-----|:--------|:--------------------------------------------------------|----:|:----------------|:-----------------------------|:--------|:----------|:-----------------------------------------------------|
+#> |31452104   |pmid  |ncbi     |Molegro Virtual Docker for Docking.                      | 2019|Methods Mol Biol |10.1007/978-1-4939-9752-7_10  |31452104 |NA         |https://pubmed.ncbi.nlm.nih.gov/31452104/             |
+#> |PMC6821181 |pmcid |ncbi     |Figure and caption extraction from biomedical documents. | 2019|Bioinformatics   |10.1093/bioinformatics/btz228 |30949681 |PMC6821181 |https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6821181/ |
   out <- id_metadata(
     "10.1038/nature12373",
      fields = c("title", "year", "doi")
