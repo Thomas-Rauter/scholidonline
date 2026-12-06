@@ -19,11 +19,11 @@ URL: https://thomas-rauter.github.io/scholidonline/
 BugReports: https://github.com/Thomas-Rauter/scholidonline/issues
 Depends: R (>= 4.1.0)
 Imports:
-    scholid (>= 0.2.0),
+    scholid (>= 0.3.0),
     httr2 (>= 1.0.0),
     rlang (>= 1.0.0)
 Suggests:
-    testthat (>= 3.0.0),
+    testthat (>= 3.2.0),
     knitr (>= 1.30),
     rmarkdown
 Encoding: UTF-8

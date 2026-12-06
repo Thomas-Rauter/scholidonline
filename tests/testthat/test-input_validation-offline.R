@@ -181,97 +181,79 @@ testthat::test_that(".scholidonline_check_scalar_chr validates scalar text", {
 
 
 testthat::test_that(
-  paste(
-    ".scholidonline_detect_types falls back to classify",
-    "for non-online detections"
-  ),
+  ".scholidonline_detect_types keeps only online types",
   {
-    testthat::local_mocked_bindings(
-      detect_scholid_type = function(x) {
-        c("issn", "doi", "isbn")
-      },
-      classify_scholid = function(x) {
-        c("pmid", "isbn")
-      },
-      .package = "scholid"
-    )
-
+    # The digits of the PMIDs 29456894 and 17170141 pass the ISSN checksum.
+    # scholid 0.2.0 detected them as ISSNs, so auto mode lost them.
     out <- .scholidonline_detect_types(
-      x = c("29456894", "10.1000/182", "9780306406157")
+      x = c(
+        "29456894",
+        "17170141",
+        "2434-561X",
+        "9780306406157",
+        "10.1000/182",
+        NA
+      )
     )
 
     testthat::expect_identical(
       out,
-      c("pmid", "doi", NA_character_)
+      c("pmid", "pmid", NA, NA, "doi", NA)
     )
   }
 )
 
 
 testthat::test_that(
-  paste(
-    ".scholidonline_prepare_inputs keeps PMID when detect",
-    "returns a non-online type"
-  ),
+  ".scholidonline_prepare_inputs reads every type's URL and CURIE",
   {
-    testthat::local_mocked_bindings(
-      detect_scholid_type = function(x) {
-        rep("issn", length(x))
-      },
-      classify_scholid = function(x) {
-        rep("pmid", length(x))
-      },
-      normalize_scholid = function(x, type) {
-        x
-      },
-      .package = "scholid"
+    # One identifier per online type. scholid::format_scholid() writes its
+    # resolver URL and CURIE; the type and the identifier must come back.
+    ids <- c(
+      arxiv = "2101.00001",
+      assembly = "GCF_000001405.40",
+      bioproject = "PRJNA257197",
+      doi = "10.1000/182",
+      geo = "GSE2034",
+      openalex = "W2741809807",
+      orcid = "0000-0002-1825-0097",
+      pmcid = "PMC6784763",
+      pmid = "31452104",
+      refseq = "NM_000546.6",
+      ror = "05dxps055",
+      sra = "SRR000001",
+      uniprot = "P69905"
     )
+    testthat::expect_setequal(names(ids), scholidonline_types())
 
-    prepared <- .scholidonline_prepare_inputs(
-      x = c("29456894", "17170141"),
+    types <- rep(names(ids), each = 2L)
+    x <- unlist(lapply(
+      names(ids),
+      FUN = function(type) {
+        c(
+          scholid::format_scholid(ids[[type]], type = type, as = "url"),
+          scholid::format_scholid(ids[[type]], type = type, as = "curie")
+        )
+      }
+    ))
+
+    auto <- .scholidonline_prepare_inputs(
+      x = x,
       type = "auto"
     )
+    testthat::expect_identical(auto$type_vec, types)
+    testthat::expect_identical(auto$x_norm, unname(ids[types]))
 
-    testthat::expect_identical(
-      prepared$type_vec,
-      c("pmid", "pmid")
-    )
-    testthat::expect_identical(
-      prepared$x_norm,
-      c("29456894", "17170141")
-    )
-    testthat::expect_identical(prepared$ok, c(TRUE, TRUE))
-  }
-)
-
-
-testthat::test_that(
-  paste(
-    ".scholidonline_prepare_inputs auto-convert keeps PMID",
-    "when detect returns issn"
-  ),
-  {
-    testthat::local_mocked_bindings(
-      detect_scholid_type = function(x) {
-        "issn"
+    given <- vapply(
+      seq_along(x),
+      FUN = function(i) {
+        .scholidonline_prepare_inputs(
+          x = x[[i]],
+          type = types[[i]]
+        )$x_norm
       },
-      classify_scholid = function(x) {
-        "pmid"
-      },
-      normalize_scholid = function(x, type) {
-        x
-      },
-      .package = "scholid"
+      FUN.VALUE = character(1)
     )
-
-    prepared <- .scholidonline_prepare_inputs(
-      x = "29456894",
-      type = "auto",
-      to = "doi"
-    )
-
-    testthat::expect_identical(prepared$type_vec, "pmid")
-    testthat::expect_identical(prepared$x_norm, "29456894")
-    testthat::expect_true(prepared$ok)
+    testthat::expect_identical(given, unname(ids[types]))
   }
 )

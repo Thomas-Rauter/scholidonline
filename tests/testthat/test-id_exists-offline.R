@@ -345,3 +345,99 @@ testthat::test_that("id_exists uses arXiv batch helper for vectors", {
     c(TRUE, TRUE, FALSE, NA)
   )
 })
+
+testthat::test_that(
+  "id_exists (CRAN/offline): reads resolver URLs and CURIEs",
+  {
+    seen <- new.env(parent = emptyenv())
+
+    testthat::local_mocked_bindings(
+      .scholidonline_run_unary = function(
+        x,
+        operation,
+        type,
+        provider,
+        ...,
+        quiet
+      ) {
+        seen$x <- c(seen$x, x)
+        seen$type <- c(seen$type, type)
+        as.list(rep(TRUE, length(x)))
+      },
+      .package = "scholidonline"
+    )
+
+    out <- scholidonline::id_exists(
+      x = c(
+        "https://pubmed.ncbi.nlm.nih.gov/31452104/",
+        "pubmed:31452104",
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC6784763/",
+        "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6784763/",
+        "pmc:PMC6784763",
+        "openalex:W2741809807"
+      )
+    )
+
+    testthat::expect_identical(out, rep(TRUE, 6L))
+    testthat::expect_identical(
+      seen$x,
+      c(
+        "31452104",
+        "31452104",
+        "PMC6784763",
+        "PMC6784763",
+        "PMC6784763",
+        "W2741809807"
+      )
+    )
+    testthat::expect_identical(
+      seen$type,
+      c("pmid", "pmid", "pmcid", "pmcid", "pmcid", "openalex")
+    )
+
+    seen$x <- NULL
+    seen$type <- NULL
+
+    out <- scholidonline::id_exists(
+      x = "10.48550/arXiv.2101.00001",
+      type = "arxiv"
+    )
+
+    testthat::expect_identical(out, TRUE)
+    testthat::expect_identical(seen$x, "2101.00001")
+    testthat::expect_identical(seen$type, "arxiv")
+  }
+)
+
+
+testthat::test_that(
+  "id_exists (CRAN/offline): auto-detects PMIDs that pass the ISSN checksum",
+  {
+    # scholid 0.2.0 detected these PMIDs as ISSNs, so they gave NA.
+    seen <- new.env(parent = emptyenv())
+
+    testthat::local_mocked_bindings(
+      .scholidonline_run_unary = function(
+        x,
+        operation,
+        type,
+        provider,
+        ...,
+        quiet
+      ) {
+        seen$x <- x
+        seen$type <- type
+        list(TRUE, TRUE)
+      },
+      .package = "scholidonline"
+    )
+
+    out <- scholidonline::id_exists(
+      x = c("29456894", "17170141")
+    )
+
+    testthat::expect_identical(out, c(TRUE, TRUE))
+    testthat::expect_identical(seen$x, c("29456894", "17170141"))
+    testthat::expect_identical(seen$type, c("pmid", "pmid"))
+  }
+)

@@ -57,11 +57,9 @@ testthat::test_that(
 
 
 testthat::test_that(
-  paste(
-    "id_convert() auto-detect keeps PMID when scholid detect",
-    "returns a non-online type"
-  ),
+  "id_convert() auto-detect keeps PMIDs that pass the ISSN checksum",
   {
+    # scholid 0.2.0 detected 29456894 as an ISSN, which has no conversions.
     seen <- new.env(parent = emptyenv())
 
     testthat::local_mocked_bindings(
@@ -77,19 +75,6 @@ testthat::test_that(
         seen$x <- x
         "10.7717/peerj.4375"
       }
-    )
-
-    testthat::local_mocked_bindings(
-      detect_scholid_type = function(x) {
-        "issn"
-      },
-      classify_scholid = function(x) {
-        "pmid"
-      },
-      normalize_scholid = function(x, type) {
-        x
-      },
-      .package = "scholid"
     )
 
     out <- id_convert(
@@ -371,4 +356,34 @@ testthat::test_that("id_convert() passes provider auto through to engine", {
   )
   
   testthat::expect_equal(seen$provider, "auto")
+})
+
+
+testthat::test_that("id_convert() reads a PubMed URL as a PMID", {
+  seen <- new.env(parent = emptyenv())
+
+  testthat::local_mocked_bindings(
+    .scholidonline_run_binary = function(
+        x,
+        from,
+        to,
+        provider,
+        ...,
+        quiet
+    ) {
+      seen$x <- x
+      seen$from <- from
+      "10.1000/a"
+    }
+  )
+
+  out <- id_convert(
+    x = "https://pubmed.ncbi.nlm.nih.gov/31452104/",
+    to = "doi",
+    quiet = TRUE
+  )
+
+  testthat::expect_identical(seen$x, "31452104")
+  testthat::expect_identical(seen$from, "pmid")
+  testthat::expect_identical(out, "10.1000/a")
 })

@@ -415,15 +415,9 @@
 #' Detect online-capable identifier types
 #'
 #' @description
-#' Internal helper for auto-mode type inference. Starts from
-#' `scholid::detect_scholid_type()`, then falls back to
-#' `scholid::classify_scholid()` for values that are missing or not among the
-#' online types supported by this package.
-#'
-#' This guards against cases where scholid detection prefers a non-online type
-#' (for example a checksum-valid compact ISSN) over an online-capable type
-#' such as PMID, which would otherwise make auto-mode lookups silently return
-#' `NA`.
+#' Internal helper for auto-mode type inference. Detects types with
+#' `scholid::detect_scholid_type()` and keeps only the online types this
+#' package supports.
 #'
 #' @param x A character vector of identifiers.
 #'
@@ -432,16 +426,7 @@
 #'
 #' @noRd
 .scholidonline_detect_types <- function(x) {
-  online <- scholidonline_types()
   detected <- scholid::detect_scholid_type(x = x)
-
-  need_idx <- which(is.na(detected) | !detected %in% online)
-  if (length(need_idx)) {
-    classified <- scholid::classify_scholid(x = x[need_idx])
-    use <- !is.na(classified) & classified %in% online
-    detected[need_idx[use]] <- classified[use]
-  }
-
-  detected[!is.na(detected) & !detected %in% online] <- NA_character_
+  detected[!detected %in% scholidonline_types()] <- NA_character_
   detected
 }
