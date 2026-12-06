@@ -1,3 +1,23 @@
+# scholidonline (development version)
+
+## Bug fixes
+
+- Fixed `type = "auto"`, and `id_convert()` without `from`, returning `NA`
+  for bare 8-digit PMIDs whose digits pass the ISSN checksum, such as
+  `29456894`. scholid 0.2.0 detects these as ISSNs, a type without online
+  support; such values are now classified again among the online types.
+
+## New features
+
+- Added `from = "auto"` to `id_convert()`. It infers the source type like
+  `from = NULL`, matching `type = "auto"` in `id_exists()`, `id_metadata()`,
+  and `id_links()`.
+
+## Dependencies
+
+- Raised the minimum R version to 4.1.0, which current httr2 releases
+  need, and required httr2 >= 1.0.0 and rlang >= 1.0.0.
+
 scholidonline 0.2.0
 ===========
 
