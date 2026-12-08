@@ -1,5 +1,10 @@
 #' arXiv: construct an API URL for an identifier list
 #'
+#' @description
+#' The arXiv API returns at most 10 entries unless `max_results` asks for
+#' more, also for an `id_list`, so the URL asks for one entry per
+#' identifier.
+#'
 #' @param x A character vector of normalized arXiv identifiers.
 #'
 #' @return A single URL string.
@@ -9,10 +14,13 @@
   if (!is.character(x)) {
     stop("`x` must be a character vector.", call. = FALSE)
   }
-  
+
   .scholidonline_url(
     base = .scholidonline_endpoint$arxiv_query,
-    query = list(id_list = x)
+    query = list(
+      id_list = x,
+      max_results = length(x)
+    )
   )
 }
 

@@ -82,3 +82,42 @@ testthat::test_that(
     )
   }
 )
+
+
+testthat::test_that(
+  "id_metadata() answers every arXiv identifier of a batch of 12 (B2)",
+  {
+    skip_if_no_internet_for_live_tests()
+
+    rlang::local_options(
+      scholidonline.rate_limit = TRUE,
+      scholidonline.arxiv.min_interval = 3
+    )
+    .arxiv_rate_limit_reset()
+
+    # Without max_results, arXiv returned only 10 of these.
+    x <- sprintf("2101.%05d", 1:12)
+
+    txt <- .arxiv_query_id_list(
+      x,
+      quiet = TRUE
+    )
+
+    skip_if_arxiv_live_unavailable(txt)
+
+    testthat::local_mocked_bindings(
+      .arxiv_query_id_list = function(x, ..., quiet = FALSE) {
+        txt
+      }
+    )
+
+    out <- id_metadata(
+      x,
+      type = "arxiv",
+      quiet = TRUE
+    )
+
+    testthat::expect_identical(out$provider, rep("arxiv", 12L))
+    testthat::expect_false(anyNA(out$title))
+  }
+)

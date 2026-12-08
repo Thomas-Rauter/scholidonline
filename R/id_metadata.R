@@ -90,36 +90,43 @@ id_metadata <- function(
     type = type
   )
 
+  na_chr <- rep(
+    x = NA_character_,
+    times = length(x)
+  )
+
   base_df <- data.frame(
     input = x,
     type = prepared$type_vec,
-    provider = NA_character_,
-    title = NA_character_,
-    year = NA_integer_,
-    container = NA_character_,
-    doi = NA_character_,
-    pmid = NA_character_,
-    pmcid = NA_character_,
-    url = NA_character_,
+    provider = na_chr,
+    title = na_chr,
+    year = rep(
+      x = NA_integer_,
+      times = length(x)
+    ),
+    container = na_chr,
+    doi = na_chr,
+    pmid = na_chr,
+    pmcid = na_chr,
+    url = na_chr,
     stringsAsFactors = FALSE
   )
   
-  if (!any(prepared$ok)) {
-    return(base_df)
-  }
-
   x_ok <- prepared$x_norm[prepared$ok]
   type_ok <- prepared$type_vec[prepared$ok]
-  
-  res <- .scholidonline_run_unary(
-    x = x_ok,
-    operation = "meta",
-    type = type_ok,
-    provider = provider,
-    ...,
-    quiet = quiet
-  )
-  
+  res <- list()
+
+  if (any(prepared$ok)) {
+    res <- .scholidonline_run_unary(
+      x = x_ok,
+      operation = "meta",
+      type = type_ok,
+      provider = provider,
+      ...,
+      quiet = quiet
+    )
+  }
+
   for (j in seq_along(res)) {
     df <- res[[j]]
 

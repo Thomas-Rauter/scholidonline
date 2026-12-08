@@ -11,8 +11,9 @@
 #' implement them.
 #'
 #' @param x A character vector of scholarly identifiers.
-#' @param to A single target identifier type string, such as `"doi"` or
-#'   `"pmid"`. See `scholidonline_types()` for all supported values.
+#' @param to The identifier type to convert to: a single string, such as
+#'   `"doi"` or `"pmid"`. Required. See `scholidonline_types()` for all
+#'   supported values.
 #' @param from A single source identifier type string, `"auto"`, or `NULL`.
 #'   Use `NULL` or `"auto"` to infer the source type for each element of `x`.
 #' @param provider A single provider string specifying which online service to
@@ -36,14 +37,18 @@
 #' @export
 id_convert <- function(
     x,
-    to = scholidonline_types(),
+    to,
     from = NULL,
     provider = c("auto", .scholidonline_providers()),
     ...,
     quiet = FALSE
 ) {
   .scholidonline_check_x(x)
-  to <- match.arg(to)
+  .scholidonline_check_to(to)
+  to <- match.arg(
+    arg = to,
+    choices = scholidonline_types()
+  )
   provider <- match.arg(provider)
   .scholidonline_check_quiet(quiet)
 

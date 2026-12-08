@@ -14,6 +14,25 @@ testthat::test_that("id_convert() rejects invalid to", {
 })
 
 
+testthat::test_that("id_convert() requires a single `to` (B14)", {
+  # Without `to`, id_convert() used to convert to the first type in
+  # scholidonline_types(), arXiv, and give NA.
+  testthat::expect_error(
+    id_convert("10.1038/nature12373"),
+    regexp = "`to` is required",
+    fixed = TRUE
+  )
+
+  for (to in list(NULL, NA_character_, c("pmid", "pmcid"), 1)) {
+    testthat::expect_error(
+      id_convert("10.1038/nature12373", to = to),
+      regexp = "`to` must be a single identifier type string",
+      fixed = TRUE
+    )
+  }
+})
+
+
 testthat::test_that("id_convert() rejects invalid from", {
   testthat::expect_error(
     id_convert("31452104", to = "doi", from = "banana"),

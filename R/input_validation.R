@@ -158,7 +158,38 @@
       paste0("`", arg, "` must be a single TRUE or FALSE value.")
     )
   }
-  
+
+  invisible(NULL)
+}
+
+
+#' Check that the target type of a conversion was given
+#'
+#' @description
+#' `id_convert()` has no default target type. This check comes before
+#' `match.arg()`, which would turn a `NULL` into the first type in
+#' `scholidonline_types()` and convert to that.
+#'
+#' @param to The `to` argument of `id_convert()`.
+#'
+#' @return Invisibly returns `NULL` if validation succeeds.
+#'
+#' @noRd
+.scholidonline_check_to <- function(
+    to
+) {
+  if (missing(to)) {
+    rlang::abort(
+      "`to` is required: the identifier type to convert to, such as \"doi\"."
+    )
+  }
+
+  if (!is.character(to) || length(to) != 1L || is.na(to)) {
+    rlang::abort(
+      "`to` must be a single identifier type string, such as \"doi\"."
+    )
+  }
+
   invisible(NULL)
 }
 

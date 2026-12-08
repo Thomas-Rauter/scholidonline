@@ -139,10 +139,7 @@
     wait <- min_interval - elapsed
 
     if (is.finite(wait) && wait > 0) {
-      if (.scholidonline_rate_limit_should_inform(
-        service = service,
-        quiet = quiet
-      )) {
+      if (.scholidonline_rate_limit_should_inform(quiet = quiet)) {
         rlang::inform(
           paste0(
             "Waiting ",
@@ -319,23 +316,19 @@
 
 #' Decide whether to emit a rate-limit wait message
 #'
-#' @param service A single provider service name.
+#' @description
+#' Wait messages are opt-in, through `scholidonline.rate_limit.verbose`, for
+#' every service: one per throttled request would flood the console of a
+#' long call.
+#'
 #' @param quiet Logical.
 #'
 #' @return Logical scalar.
 #'
 #' @noRd
 .scholidonline_rate_limit_should_inform <- function(
-    service,
     quiet
 ) {
-  if (isTRUE(quiet)) {
-    return(FALSE)
-  }
-
-  if (identical(service, "arxiv")) {
-    return(isTRUE(getOption("scholidonline.rate_limit.verbose", FALSE)))
-  }
-
-  TRUE
+  !isTRUE(quiet) &&
+    isTRUE(getOption("scholidonline.rate_limit.verbose", FALSE))
 }

@@ -63,6 +63,48 @@ testthat::test_that("id_metadata() returns NA row for invalid identifier", {
 })
 
 
+testthat::test_that("id_metadata() returns no rows for empty input (B12)", {
+  expected <- data.frame(
+    input = character(),
+    type = character(),
+    provider = character(),
+    title = character(),
+    year = integer(),
+    container = character(),
+    doi = character(),
+    pmid = character(),
+    pmcid = character(),
+    url = character(),
+    stringsAsFactors = FALSE
+  )
+
+  testthat::expect_identical(id_metadata(character()), expected)
+  testthat::expect_identical(
+    id_metadata(character(), type = "doi"),
+    expected
+  )
+  testthat::expect_identical(
+    id_metadata(character(), fields = c("title", "doi")),
+    expected[, c("title", "doi")]
+  )
+})
+
+
+testthat::test_that(
+  "id_metadata() keeps only `fields` when no element is usable",
+  {
+    testthat::expect_identical(
+      id_metadata("not_an_identifier", fields = c("input", "title")),
+      data.frame(
+        input = "not_an_identifier",
+        title = NA_character_,
+        stringsAsFactors = FALSE
+      )
+    )
+  }
+)
+
+
 testthat::test_that("id_metadata() uses explicit type and normalizes x", {
   seen <- new.env(parent = emptyenv())
   

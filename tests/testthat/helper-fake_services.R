@@ -338,16 +338,20 @@ fake_doi_org_csl <- function(doi) {
 
 # Answers requests to the fake services, and gives 404 for anything else.
 # The services named in `down` (any of "ncbi", "arxiv", "epmc", "crossref"
-# and "doi.org") answer 503 instead. Returns an environment whose `urls`
-# element lists the requests in order.
+# and "doi.org") answer 503 instead. Requests skip the throttles unless
+# `throttle` is TRUE. Returns an environment whose `urls` element lists the
+# requests in order.
 local_fake_services <- function(
     down = character(),
+    throttle = FALSE,
     env = parent.frame()
 ) {
   calls <- new.env(parent = emptyenv())
   calls$urls <- character()
 
-  local_no_throttle(env = env)
+  if (!throttle) {
+    local_no_throttle(env = env)
+  }
 
   respond <- function(body, type = "application/json") {
     if (is.null(body)) {

@@ -188,6 +188,13 @@ Europe PMC requests can also be controlled separately:
 options(scholidonline.epmc.min_interval = 1)
 ```
 
+The package waits without saying so. To see a message such as
+`Waiting 0.34 seconds before NCBI request.` when it waits, set:
+
+```{r rate limit messages, eval = TRUE}
+options(scholidonline.rate_limit.verbose = TRUE)
+```
+
 OpenAlex recommends identifying your application in API requests. You can
 supply a contact address for the polite pool:
 

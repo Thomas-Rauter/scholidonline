@@ -24,7 +24,7 @@ testthat::test_that(
       out,
       paste0(
         "https://export.arxiv.org/api/query?",
-        "id_list=hep-ex%2F0307015,0706.0001,1503.07589"
+        "id_list=hep-ex%2F0307015,0706.0001,1503.07589&max_results=3"
       )
     )
   }
@@ -150,7 +150,7 @@ testthat::test_that(
           url,
           paste0(
             "https://export.arxiv.org/api/query?",
-            "id_list=hep-ex%2F0307015,0706.0001"
+            "id_list=hep-ex%2F0307015,0706.0001&max_results=2"
           )
         )
         

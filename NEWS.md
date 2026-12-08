@@ -83,6 +83,28 @@
   documentation no longer promises the PMID and PMCID of a DOI, which
   Crossref doesn't record; `id_convert()` finds them.
 
+- Fixed arXiv lookups of more than 10 identifiers. The arXiv API returned
+  10 records per request unless asked for more, so `id_exists()` gave
+  `FALSE`, `id_metadata()` an empty row, and `id_links()` no rows for the
+  identifiers it left out.
+
+- Fixed `id_metadata(character())` failing with "arguments imply differing
+  number of rows" instead of returning a data frame without rows, as the
+  other functions do for empty input. When no element of `x` was a usable
+  identifier, `id_metadata()` also returned every column, whatever
+  `fields` asked for.
+
+- Fixed `id_convert()` without `to` converting to arXiv IDs, the first
+  type in `scholidonline_types()`, which gave `NA` for every identifier
+  that wasn't one already. `to` is now required, and leaving it out, or
+  passing `to = NULL`, is an error.
+
+- Fixed NCBI and Europe PMC requests printing a message such as
+  "Waiting 0.34 seconds before NCBI request." each time the throttle made
+  them wait, hundreds of lines for a long call. As for arXiv, these
+  messages now appear only with
+  `options(scholidonline.rate_limit.verbose = TRUE)`.
+
 ## New features
 
 - Added `from = "auto"` to `id_convert()`. It infers the source type like
