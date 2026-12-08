@@ -494,3 +494,35 @@ testthat::test_that(
     )
   }
 )
+
+
+testthat::test_that(
+  "id_links() numbers its rows from 1 after dropping self-links",
+  {
+    local_fake_services()
+
+    # Europe PMC lists each PMID as a link of itself, which id_links() drops.
+    out <- id_links(
+      c("23193287", "31469695"),
+      provider = "epmc",
+      quiet = TRUE
+    )
+
+    testthat::expect_identical(
+      out,
+      data.frame(
+        query = rep(c("23193287", "31469695"), each = 2L),
+        query_type = "pmid",
+        linked_type = rep(c("pmcid", "doi"), times = 2L),
+        linked_id = c(
+          "PMC3531190",
+          "10.1093/nar/gks1195",
+          "PMC6784763",
+          "10.1097/EDE.0000000000001091"
+        ),
+        provider = "epmc",
+        stringsAsFactors = FALSE
+      )
+    )
+  }
+)

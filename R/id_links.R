@@ -170,8 +170,11 @@ id_links <- function(
     )
   }
   
-  do.call(
+  out <- do.call(
     rbind,
     rows
   )
+  rownames(out) <- NULL
+
+  out
 }

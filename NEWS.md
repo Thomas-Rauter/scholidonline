@@ -105,6 +105,11 @@
   messages now appear only with
   `options(scholidonline.rate_limit.verbose = TRUE)`.
 
+- Fixed `id_links()` keeping the row names its rows had before self-links
+  were removed, such as `2` and `21`, which showed as an extra column when
+  the result was printed with `knitr::kable()`. Its rows are now numbered
+  from 1.
+
 ## New features
 
 - Added `from = "auto"` to `id_convert()`. It infers the source type like

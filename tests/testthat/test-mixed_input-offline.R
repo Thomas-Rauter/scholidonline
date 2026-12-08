@@ -83,7 +83,6 @@ testthat::test_that(
     local_fake_services()
 
     mixed <- id_links(mixed_ids, quiet = TRUE)
-    rownames(mixed) <- NULL
 
     testthat::expect_identical(
       unique(mixed$query),
