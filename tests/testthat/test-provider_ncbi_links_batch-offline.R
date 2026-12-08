@@ -115,7 +115,8 @@ testthat::test_that(
       calls$urls,
       paste0(
         "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi",
-        "?db=pubmed&id=23193287%2C1%2C99999999&retmode=json"
+        "?db=pubmed&id=23193287%2C1%2C99999999&retmode=json",
+        "&tool=scholidonline"
       )
     )
   }

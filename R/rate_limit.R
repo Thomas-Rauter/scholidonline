@@ -217,6 +217,11 @@
 
 #' Return per-service rate-limit configuration
 #'
+#' @description
+#' NCBI allows 3 requests per second without an API key and 10 with one
+#' (`.scholidonline_ncbi_api_key()`), so its default interval is a little
+#' longer than 1/3 or 1/10 of a second.
+#'
 #' @param service A single provider service name.
 #'
 #' @return A list with service-specific settings.
@@ -227,7 +232,11 @@
     service,
     ncbi = list(
       interval_option = "scholidonline.ncbi.min_interval",
-      default_interval = 0.34,
+      default_interval = if (is.null(.scholidonline_ncbi_api_key())) {
+        0.34
+      } else {
+        0.11
+      },
       message_suffix = "NCBI request."
     ),
     epmc = list(

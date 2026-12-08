@@ -1,14 +1,16 @@
 # The HTTP layer
 #
 # Every request the package sends goes through .scholidonline_http_perform().
-# It throttles the service (R/rate_limit.R), and the request it sends carries
-# the package's User-Agent and a timeout (.scholidonline_request() in
-# R/http-wrappers.R). A request that fails for any reason gives NULL, never
-# an error. Providers build URLs with .scholidonline_url(), which
-# percent-encodes every path segment and query value, and read the answer
-# with .scholidonline_http_json(), .scholidonline_http_exists() or
-# .scholidonline_http_string_from_response(). Batch providers split long
-# inputs with .scholidonline_in_chunks().
+# It throttles the service (R/rate_limit.R), adds the query parameters the
+# service asks clients to send (NCBI's tool, the contact email and the NCBI
+# API key, from the options read in .scholidonline_service_query()), and the
+# request it sends carries the package's User-Agent and a timeout
+# (.scholidonline_request() in R/http-wrappers.R). A request that fails for
+# any reason gives NULL, never an error. Providers build URLs with
+# .scholidonline_url(), which percent-encodes every path segment and query
+# value, and read the answer with .scholidonline_http_json(),
+# .scholidonline_http_exists() or .scholidonline_http_string_from_response().
+# Batch providers split long inputs with .scholidonline_in_chunks().
 
 
 # Constants --------------------------------------------------------------------
@@ -83,6 +85,16 @@
 )
 
 
+#' Name the package gives itself to NCBI
+#'
+#' @description
+#' The `tool` parameter that NCBI asks applications to send with every
+#' request: the application's name, without spaces.
+#'
+#' @noRd
+.scholidonline_ncbi_tool <- "scholidonline"
+
+
 # Level 1 function (functions called by provider functions) definitions --------
 
 
@@ -118,25 +130,10 @@
     )
   }
 
-  query <- query[!vapply(query, is.null, logical(1))]
-
-  if (length(query) > 0L) {
-    values <- vapply(
-      X = query,
-      FUN = function(value) {
-        paste(.scholidonline_url_encode(value), collapse = ",")
-      },
-      FUN.VALUE = character(1)
-    )
-
-    url <- paste0(
-      url,
-      "?",
-      paste0(names(query), "=", values, collapse = "&")
-    )
-  }
-
-  url
+  .scholidonline_url_add_query(
+    url = url,
+    query = query
+  )
 }
 
 
@@ -190,7 +187,11 @@
     .scholidonline_http_warn_status(
       provider_label = provider_label,
       status = status,
-      quiet = quiet
+      quiet = quiet,
+      hint = .scholidonline_http_status_hint(
+        url = url,
+        status = status
+      )
     )
     return(NULL)
   }
@@ -247,9 +248,11 @@
 #' Perform a GET request
 #'
 #' @description
-#' The one place that sends requests. It waits for the service's throttle,
-#' never lets httr2 turn an HTTP status into an error, and returns `NULL`
-#' when the request fails (no connection, timeout, ...).
+#' The one place that sends requests. It adds the query parameters the
+#' service asks clients to send (`.scholidonline_service_query()`), waits
+#' for the service's throttle, never lets httr2 turn an HTTP status into an
+#' error, and returns `NULL` when the request fails (no connection, timeout,
+#' ...).
 #'
 #' @inheritParams .scholidonline_http_json
 #'
@@ -262,6 +265,13 @@
     quiet,
     headers = NULL
 ) {
+  url <- .scholidonline_url_add_query(
+    url = url,
+    query = .scholidonline_service_query(
+      url = url,
+      service = service
+    )
+  )
   req <- .scholidonline_request(url)
 
   if (length(headers) > 0L) {
@@ -364,28 +374,118 @@
 # Level 2 function (functions called by level 1 functions) definitions ---------
 
 
-#' Percent-encode URL components
+#' Add a query to a URL
 #'
 #' @description
-#' Encodes every character outside the unreserved set of RFC 3986, including
-#' `/`, `%` and `#`. `repeated = TRUE` makes [utils::URLencode()] encode a
-#' value that already contains `%XX`, which is literal text in an
-#' identifier.
+#' Appends query parameters to a URL that may already have a query. Each
+#' value is percent-encoded, and a value with several elements becomes a
+#' comma-separated list. `NULL` values are dropped, and so are parameters
+#' the URL already has, so a value a provider set is never sent twice.
 #'
-#' @param x A vector of URL components.
+#' @param url A single URL string.
+#' @param query A named list of query values, or `NULL`.
 #'
-#' @return A character vector of the same length.
+#' @return A single URL string.
 #'
 #' @noRd
-.scholidonline_url_encode <- function(x) {
-  vapply(
-    X = enc2utf8(as.character(x)),
-    FUN = utils::URLencode,
-    FUN.VALUE = character(1),
-    reserved = TRUE,
-    repeated = TRUE,
-    USE.NAMES = FALSE
+.scholidonline_url_add_query <- function(
+    url,
+    query
+) {
+  query <- query[!vapply(query, is.null, logical(1))]
+  query <- query[!names(query) %in% .scholidonline_url_query_names(url)]
+
+  if (length(query) == 0L) {
+    return(url)
+  }
+
+  values <- vapply(
+    X = query,
+    FUN = function(value) {
+      paste(.scholidonline_url_encode(value), collapse = ",")
+    },
+    FUN.VALUE = character(1)
   )
+
+  paste0(
+    url,
+    if (grepl("?", url, fixed = TRUE)) "&" else "?",
+    paste0(names(query), "=", values, collapse = "&")
+  )
+}
+
+
+#' Query parameters a service asks clients to send
+#'
+#' @description
+#' NCBI asks every application to send its name as `tool` and a contact
+#' address as `email`, and E-utilities take an API key as `api_key`, which
+#' raises their rate limit. Crossref serves requests that carry a contact
+#' address as `mailto` from its polite pool, which has a higher rate limit.
+#' The address comes from `options(scholidonline.email)` and the key from
+#' `.scholidonline_ncbi_api_key()`. The key goes only to E-utilities: the
+#' PMC ID Converter ignores it. No other service gets any of these.
+#'
+#' @param url The request URL, which tells E-utilities from the PMC ID
+#'   Converter.
+#' @param service A provider name.
+#'
+#' @return A named list of query values; `NULL` values are not sent.
+#'
+#' @noRd
+.scholidonline_service_query <- function(
+    url,
+    service
+) {
+  switch(
+    service,
+    ncbi = list(
+      tool = .scholidonline_ncbi_tool,
+      email = .scholidonline_contact_email(),
+      api_key = if (.scholidonline_is_ncbi_eutils(url)) {
+        .scholidonline_ncbi_api_key()
+      }
+    ),
+    crossref = list(
+      mailto = .scholidonline_contact_email()
+    ),
+    list()
+  )
+}
+
+
+#' Hint to add to a warning about an HTTP status
+#'
+#' @description
+#' E-utilities answer HTTP 400 to every request with an invalid API key.
+#' The key may come from `ENTREZ_KEY`, which the user may have set for
+#' another package, so the warning names where it comes from.
+#'
+#' @param url The request URL, as the provider built it.
+#' @param status HTTP status code.
+#'
+#' @return A single string, or `NULL`.
+#'
+#' @noRd
+.scholidonline_http_status_hint <- function(
+    url,
+    status
+) {
+  if (
+    status == 400L &&
+      .scholidonline_is_ncbi_eutils(url) &&
+      !is.null(.scholidonline_ncbi_api_key())
+  ) {
+    return(
+      paste(
+        "Check the NCBI API key, which comes from",
+        "`options(scholidonline.ncbi.api_key)` or else the `ENTREZ_KEY`",
+        "environment variable."
+      )
+    )
+  }
+
+  NULL
 }
 
 
@@ -523,6 +623,8 @@
 #' @param provider_label Provider label used in warning text.
 #' @param status HTTP status code.
 #' @param quiet Logical.
+#' @param hint Optional sentence added to the warning, from
+#'   `.scholidonline_http_status_hint()`.
 #'
 #' @return Invisibly returns `NULL`.
 #'
@@ -530,18 +632,156 @@
 .scholidonline_http_warn_status <- function(
     provider_label,
     status,
-    quiet
+    quiet,
+    hint = NULL
 ) {
   if (!isTRUE(quiet)) {
     rlang::warn(
-      paste0(
-        provider_label,
-        " request returned HTTP ",
-        status,
-        "."
+      paste(
+        c(
+          paste0(provider_label, " request returned HTTP ", status, "."),
+          hint
+        ),
+        collapse = " "
       )
     )
   }
 
   invisible(NULL)
+}
+
+
+# Level 3 function (functions called by level 2 functions) definitions ---------
+
+
+#' Percent-encode URL components
+#'
+#' @description
+#' Encodes every character outside the unreserved set of RFC 3986, including
+#' `/`, `%` and `#`. `repeated = TRUE` makes [utils::URLencode()] encode a
+#' value that already contains `%XX`, which is literal text in an
+#' identifier.
+#'
+#' @param x A vector of URL components.
+#'
+#' @return A character vector of the same length.
+#'
+#' @noRd
+.scholidonline_url_encode <- function(x) {
+  vapply(
+    X = enc2utf8(as.character(x)),
+    FUN = utils::URLencode,
+    FUN.VALUE = character(1),
+    reserved = TRUE,
+    repeated = TRUE,
+    USE.NAMES = FALSE
+  )
+}
+
+
+#' Names of the query parameters a URL has
+#'
+#' @param url A single URL string.
+#'
+#' @return A character vector, empty if the URL has no query.
+#'
+#' @noRd
+.scholidonline_url_query_names <- function(url) {
+  if (!grepl("?", url, fixed = TRUE)) {
+    return(character())
+  }
+
+  query <- sub("^[^?]*[?]", "", url)
+  query <- sub("#.*$", "", query)
+
+  sub("=.*$", "", strsplit(query, "&", fixed = TRUE)[[1L]])
+}
+
+
+#' Test whether a URL is an NCBI E-utilities request
+#'
+#' @param url A single URL string.
+#'
+#' @return A single logical value.
+#'
+#' @noRd
+.scholidonline_is_ncbi_eutils <- function(url) {
+  any(
+    startsWith(
+      x = url,
+      prefix = c(
+        .scholidonline_endpoint$ncbi_esearch,
+        .scholidonline_endpoint$ncbi_esummary
+      )
+    )
+  )
+}
+
+
+#' Contact email address
+#'
+#' @description
+#' Reads `options(scholidonline.email)`, the address sent to NCBI and
+#' Crossref (`.scholidonline_service_query()`).
+#'
+#' @return A single string, or `NULL` if the option is unset or `""`.
+#'
+#' @noRd
+.scholidonline_contact_email <- function() {
+  email <- .scholidonline_option_string("scholidonline.email")
+
+  if (is.null(email) || !nzchar(email)) NULL else email
+}
+
+
+#' NCBI API key
+#'
+#' @description
+#' Reads `options(scholidonline.ncbi.api_key)`, or if it is unset, the
+#' `ENTREZ_KEY` environment variable, which rentrez reads too. Setting the
+#' option to `""` sends no key even when `ENTREZ_KEY` is set.
+#'
+#' @return A single string, or `NULL` for no key.
+#'
+#' @noRd
+.scholidonline_ncbi_api_key <- function() {
+  key <- .scholidonline_option_string("scholidonline.ncbi.api_key")
+
+  if (is.null(key)) {
+    key <- Sys.getenv("ENTREZ_KEY")
+  }
+
+  if (nzchar(key)) key else NULL
+}
+
+
+# Level 4 function (functions called by level 3 functions) definitions ---------
+
+
+#' Read an option that holds a string
+#'
+#' @param name The option's name.
+#'
+#' @return The option's value, `NULL` if it is unset, or `""` if it is `NA`.
+#'   Any other value that is not a single string is an error.
+#'
+#' @noRd
+.scholidonline_option_string <- function(name) {
+  value <- getOption(name)
+
+  if (is.null(value)) {
+    return(NULL)
+  }
+
+  if (length(value) == 1L && is.atomic(value) && is.na(value)) {
+    return("")
+  }
+
+  if (!is.character(value) || length(value) != 1L) {
+    rlang::abort(
+      paste0("`options(", name, ")` must be a single string.")
+    )
+  }
+
+  value
 }

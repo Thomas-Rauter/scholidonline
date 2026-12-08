@@ -123,6 +123,19 @@
   `scholidonline/0.3.0 (+https://thomas-rauter.github.io/scholidonline/)`,
   so that the services can tell which client sends them requests.
 
+- Added `options(scholidonline.email)`, a contact address that requests to
+  NCBI and Crossref carry, as these services ask. Crossref serves requests
+  with an address from its polite pool, which has higher rate limits. No
+  other service receives it.
+
+- Added support for NCBI API keys, from `options(scholidonline.ncbi.api_key)`
+  or else the `ENTREZ_KEY` environment variable, which rentrez reads too.
+  With a key, NCBI allows 10 requests per second instead of 3, and the NCBI
+  throttle waits 0.11 seconds between requests instead of 0.34.
+
+- Named the package as `tool` in every request to NCBI, as NCBI asks
+  applications to do.
+
 - Looked up each distinct identifier once per call. An identifier that
   appears more than once in `x`, also in different forms such as
   `pubmed:23193287` and `23193287`, costs one lookup.

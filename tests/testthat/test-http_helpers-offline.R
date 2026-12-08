@@ -99,6 +99,44 @@ testthat::test_that(
 
 
 testthat::test_that(
+  ".scholidonline_url_add_query() adds only parameters the URL lacks",
+  {
+    testthat::expect_identical(
+      .scholidonline_url_add_query(
+        url = "https://example.org/api?id=1",
+        query = list(tool = "x", email = "a b@c.org", skipped = NULL)
+      ),
+      "https://example.org/api?id=1&tool=x&email=a%20b%40c.org"
+    )
+
+    testthat::expect_identical(
+      .scholidonline_url_add_query(
+        url = "https://example.org/api/10.1000%2Fx",
+        query = list(mailto = "a@c.org")
+      ),
+      "https://example.org/api/10.1000%2Fx?mailto=a%40c.org"
+    )
+
+    testthat::expect_identical(
+      .scholidonline_url_add_query(
+        url = "https://example.org/api?api_key=mine&id=1",
+        query = list(api_key = "option", tool = "x")
+      ),
+      "https://example.org/api?api_key=mine&id=1&tool=x"
+    )
+
+    testthat::expect_identical(
+      .scholidonline_url_add_query(
+        url = "https://example.org/api",
+        query = list(email = NULL)
+      ),
+      "https://example.org/api"
+    )
+  }
+)
+
+
+testthat::test_that(
   ".scholidonline_request() sets the User-Agent and the timeout",
   {
     req <- .scholidonline_request("https://example.org")
@@ -122,6 +160,7 @@ testthat::test_that(
 testthat::test_that(
   ".scholidonline_http_json() sends one throttled request and parses it",
   {
+    local_no_contact()
     throttle <- local_no_throttle()
     mock <- fake_http_bindings(json = list(a = 1L))
     do.call(testthat::local_mocked_bindings, mock$bindings)
@@ -134,7 +173,10 @@ testthat::test_that(
     )
 
     testthat::expect_identical(out, list(a = 1L))
-    testthat::expect_identical(mock$calls$url, "https://example.org/api?id=1")
+    testthat::expect_identical(
+      mock$calls$url,
+      "https://example.org/api?id=1&tool=scholidonline"
+    )
     testthat::expect_identical(
       mock$calls$headers,
       list(Accept = "application/json")
@@ -310,73 +352,101 @@ testthat::test_that(
 # Through the exported functions -----------------------------------------------
 
 
-testthat::test_that(
-  "every request has the User-Agent and a timeout, and is throttled (B16)",
-  {
-    examples <- c(
-      arxiv = "2101.00001",
-      assembly = "GCF_000001405.40",
-      bioproject = "PRJNA257197",
-      doi = "10.1000/xyz123",
-      geo = "GSE2553",
-      openalex = "W2741809807",
-      orcid = "0000-0002-1825-0097",
-      pmcid = "PMC3531190",
-      pmid = "23193287",
-      refseq = "NM_000546.6",
-      ror = "05dxps055",
-      sra = "SRR1234567",
-      uniprot = "P12345"
-    )
-    testthat::expect_setequal(names(examples), scholidonline_types())
+# Sends a request for every type, operation and provider in the registry,
+# each answered with HTTP 503. Returns the requests, each with the provider
+# its host belongs to as `provider`.
+send_every_request <- function() {
+  examples <- c(
+    arxiv = "2101.00001",
+    assembly = "GCF_000001405.40",
+    bioproject = "PRJNA257197",
+    doi = "10.1000/xyz123",
+    geo = "GSE2553",
+    openalex = "W2741809807",
+    orcid = "0000-0002-1825-0097",
+    pmcid = "PMC3531190",
+    pmid = "23193287",
+    refseq = "NM_000546.6",
+    ror = "05dxps055",
+    sra = "SRR1234567",
+    uniprot = "P12345"
+  )
+  testthat::expect_setequal(names(examples), scholidonline_types())
 
-    requests <- list()
-    httr2::local_mocked_responses(
-      function(req) {
-        requests[[length(requests) + 1L]] <<- req
-        httr2::response(status_code = 503L)
-      }
-    )
-    throttle <- local_no_throttle()
+  requests <- list()
+  httr2::local_mocked_responses(
+    function(req) {
+      requests[[length(requests) + 1L]] <<- req
+      httr2::response(status_code = 503L)
+    }
+  )
 
-    for (type in scholidonline_types()) {
-      entry <- .scholidonline_registry()[[type]]
-      x <- examples[[type]]
+  for (type in scholidonline_types()) {
+    entry <- .scholidonline_registry()[[type]]
+    x <- examples[[type]]
 
-      for (op in intersect(c("exists", "links", "meta"), names(entry))) {
-        fun <- switch(
-          op,
-          exists = id_exists,
-          links = id_links,
-          meta = id_metadata
-        )
-        for (provider in setdiff(entry[[op]]$providers, "auto")) {
-          fun(x, type = type, provider = provider, quiet = TRUE)
-        }
-      }
-
-      for (to in names(entry$convert)) {
-        for (provider in setdiff(entry$convert[[to]]$providers, "auto")) {
-          id_convert(x, to = to, from = type, provider = provider, quiet = TRUE)
-        }
+    for (op in intersect(c("exists", "links", "meta"), names(entry))) {
+      fun <- switch(
+        op,
+        exists = id_exists,
+        links = id_links,
+        meta = id_metadata
+      )
+      for (provider in setdiff(entry[[op]]$providers, "auto")) {
+        fun(x, type = type, provider = provider, quiet = TRUE)
       }
     }
 
-    urls <- vapply(requests, function(req) req$url, character(1))
-    hosts <- vapply(urls, function(u) httr2::url_parse(u)$hostname, "")
-    host_provider <- c(
-      "api.crossref.org" = "crossref",
-      "api.openalex.org" = "openalex",
-      "api.ror.org" = "ror",
-      "doi.org" = "doi.org",
-      "eutils.ncbi.nlm.nih.gov" = "ncbi",
-      "export.arxiv.org" = "arxiv",
-      "pmc.ncbi.nlm.nih.gov" = "ncbi",
-      "pub.orcid.org" = "orcid",
-      "rest.uniprot.org" = "uniprot",
-      "www.ebi.ac.uk" = "epmc"
-    )
-    providers <- unname(host_provider[hosts])
+    for (to in names(entry$convert)) {
+      for (provider in setdiff(entry$convert[[to]]$providers, "auto")) {
+        id_convert(x, to = to, from = type, provider = provider, quiet = TRUE)
+      }
+    }
+  }
+
+  host_provider <- c(
+    "api.crossref.org" = "crossref",
+    "api.openalex.org" = "openalex",
+    "api.ror.org" = "ror",
+    "doi.org" = "doi.org",
+    "eutils.ncbi.nlm.nih.gov" = "ncbi",
+    "export.arxiv.org" = "arxiv",
+    "pmc.ncbi.nlm.nih.gov" = "ncbi",
+    "pub.orcid.org" = "orcid",
+    "rest.uniprot.org" = "uniprot",
+    "www.ebi.ac.uk" = "epmc"
+  )
+
+  lapply(
+    requests,
+    function(req) {
+      req$provider <- unname(
+        host_provider[httr2::url_parse(req$url)$hostname]
+      )
+      req
+    }
+  )
+}
+
+
+# The value of one query parameter in each request, NA where it is absent.
+query_param <- function(requests, name) {
+  vapply(
+    requests,
+    function(req) {
+      httr2::url_parse(req$url)$query[[name]] %||% NA_character_
+    },
+    character(1)
+  )
+}
+
+
+testthat::test_that(
+  "every request has the User-Agent and a timeout, and is throttled (B16)",
+  {
+    throttle <- local_no_throttle()
+    requests <- send_every_request()
+    providers <- vapply(requests, function(req) req$provider, character(1))
 
     testthat::expect_false(anyNA(providers))
     testthat::expect_setequal(providers, .scholidonline_providers())
@@ -412,8 +482,74 @@ testthat::test_that(
 
 
 testthat::test_that(
+  "every NCBI request names the tool, and no request has an address (F4)",
+  {
+    local_no_throttle()
+    local_no_contact()
+    requests <- send_every_request()
+    ncbi <- vapply(requests, function(req) req$provider == "ncbi", logical(1))
+
+    testthat::expect_true(any(ncbi))
+    testthat::expect_identical(
+      unique(query_param(requests, "tool")[ncbi]),
+      "scholidonline"
+    )
+    testthat::expect_true(all(is.na(query_param(requests, "tool")[!ncbi])))
+
+    for (name in c("email", "mailto", "api_key")) {
+      testthat::expect_true(all(is.na(query_param(requests, name))))
+    }
+  }
+)
+
+
+testthat::test_that(
+  "the contact email goes to NCBI and Crossref, the key to E-utilities (F4)",
+  {
+    local_no_throttle()
+    rlang::local_options(
+      scholidonline.email = "lab@institute.example",
+      scholidonline.ncbi.api_key = "NCBIKEY123"
+    )
+    requests <- send_every_request()
+    providers <- vapply(requests, function(req) req$provider, character(1))
+    eutils <- vapply(
+      requests,
+      function(req) {
+        httr2::url_parse(req$url)$hostname == "eutils.ncbi.nlm.nih.gov"
+      },
+      logical(1)
+    )
+    ncbi <- providers == "ncbi"
+    crossref <- providers == "crossref"
+
+    testthat::expect_true(any(eutils) && any(ncbi & !eutils) && any(crossref))
+    testthat::expect_identical(
+      unique(query_param(requests, "email")[ncbi]),
+      "lab@institute.example"
+    )
+    testthat::expect_identical(
+      unique(query_param(requests, "api_key")[eutils]),
+      "NCBIKEY123"
+    )
+    testthat::expect_true(all(is.na(query_param(requests, "api_key")[!eutils])))
+    testthat::expect_identical(
+      unique(query_param(requests, "mailto")[crossref]),
+      "lab@institute.example"
+    )
+
+    urls <- vapply(requests, function(req) req$url, character(1))
+    testthat::expect_false(
+      any(grepl("institute.example|NCBIKEY123", urls[!ncbi & !crossref]))
+    )
+  }
+)
+
+
+testthat::test_that(
   "identifiers are percent-encoded in request URLs (B8)",
   {
+    local_no_contact()
     urls <- character()
     httr2::local_mocked_responses(
       function(req) {

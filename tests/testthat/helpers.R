@@ -70,6 +70,30 @@ skip_if_ncbi_live_unavailable <- function(out) {
 }
 
 
+#' Send requests without a contact email or NCBI API key
+#'
+#' @description
+#' Unsets `scholidonline.email` and `scholidonline.openalex.mailto`, and sets
+#' `scholidonline.ncbi.api_key` to `""`, which also keeps a key in
+#' `ENTREZ_KEY` out of the requests, so tests that compare request URLs pass
+#' whatever the developer has set.
+#'
+#' @param env The frame of the test the options are for.
+#'
+#' @return Invisibly returns `NULL`.
+#' @keywords internal
+local_no_contact <- function(env = parent.frame()) {
+  rlang::local_options(
+    scholidonline.email = NULL,
+    scholidonline.openalex.mailto = NULL,
+    scholidonline.ncbi.api_key = "",
+    .frame = env
+  )
+
+  invisible(NULL)
+}
+
+
 #' Replace the throttles with stubs that record which service waited
 #'
 #' @description

@@ -148,11 +148,12 @@ testthat::test_that(
       c(
         paste0(
           "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi",
-          "?db=pubmed&id=31469695%2C23193287&retmode=json"
+          "?db=pubmed&id=31469695%2C23193287&retmode=json",
+          "&tool=scholidonline"
         ),
         paste0(
           "https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/",
-          "?format=json&ids=PMC6784763%2CPMC3531190"
+          "?format=json&ids=PMC6784763%2CPMC3531190&tool=scholidonline"
         )
       )
     )
@@ -174,7 +175,7 @@ testthat::test_that("repeated identifiers are sent once (F3)", {
     calls$urls,
     paste0(
       "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi",
-      "?db=pubmed&id=31469695%2C23193287&retmode=json"
+      "?db=pubmed&id=31469695%2C23193287&retmode=json&tool=scholidonline"
     )
   )
 })

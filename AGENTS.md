@@ -65,11 +65,14 @@ named `.<operation>_<type>_<provider>`, such as `.exists_doi_crossref` (a `.`
 in a provider name becomes `_`, as in `.exists_doi_doi_org`). Providers build
 URLs with `.scholidonline_url()`, which percent-encodes every identifier, and
 send every request through the HTTP layer in `R/http_helpers.R`. Its
-`.scholidonline_http_perform()` waits if the service has a throttle in
-`R/rate_limit.R`, gives the request the package's User-Agent and a timeout,
-and turns a failed request into `NULL`. Batch providers split long inputs with
-`.scholidonline_in_chunks()`. The layer reaches httr2 only through the thin
-wrappers in `R/http-wrappers.R`. Consequences:
+`.scholidonline_http_perform()` adds the query parameters the service asks
+clients to send (`.scholidonline_service_query()`: NCBI's tool name, and the
+contact email and NCBI API key that the user's options give), waits if the
+service has a throttle in `R/rate_limit.R`, gives the request the package's
+User-Agent and a timeout, and turns a failed request into `NULL`. Batch
+providers split long inputs with `.scholidonline_in_chunks()`. The layer
+reaches httr2 only through the thin wrappers in `R/http-wrappers.R`.
+Consequences:
 
 - A dispatcher's name is its registration, and each provider the registry
   lists needs a provider function of that name. `test-registry-offline.R`
@@ -85,9 +88,10 @@ wrappers in `R/http-wrappers.R`. Consequences:
   a placeholder row, so that `"auto"` asks the next one.
   `test-auto_fallback-offline.R` checks the chains through the exported
   functions.
-- A request sent any other way misses the throttle, the User-Agent and the
-  timeout. `test-http_helpers-offline.R` sends a request for every provider
-  and operation in the registry and checks all three.
+- A request sent any other way misses the throttle, the service's query
+  parameters, the User-Agent and the timeout. `test-http_helpers-offline.R`
+  sends a request for every provider and operation in the registry and
+  checks all four.
 - `R/http-wrappers.R` is the only file that calls httr2, and the offline
   tests mock its functions. Code that calls httr2 anywhere else can't be
   mocked that way, and its offline tests fail at the network guard (see

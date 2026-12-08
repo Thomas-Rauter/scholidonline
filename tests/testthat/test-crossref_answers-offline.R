@@ -151,18 +151,19 @@ doi_org_records <- list(
 
 
 # Answers Crossref and doi.org requests with the records above, and anything
-# else with 404.
+# else with 404. Query parameters, such as Crossref's mailto, are ignored.
 local_crossref_responses <- function(env = parent.frame()) {
   local_no_throttle(env = env)
 
   httr2::local_mocked_responses(
     function(req) {
+      path <- sub("[?].*$", "", req$url)
       doi <- tolower(
-        utils::URLdecode(sub("^https://[^/]+/(works/)?", "", req$url))
+        utils::URLdecode(sub("^https://[^/]+/(works/)?", "", path))
       )
-      body <- if (grepl("^https://api\\.crossref\\.org/works/", req$url)) {
+      body <- if (grepl("^https://api\\.crossref\\.org/works/", path)) {
         crossref_works[[doi]]
-      } else if (grepl("^https://doi\\.org/", req$url)) {
+      } else if (grepl("^https://doi\\.org/", path)) {
         doi_org_records[[doi]]
       }
 

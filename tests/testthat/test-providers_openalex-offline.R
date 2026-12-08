@@ -67,6 +67,7 @@ openalex_work_json <- function() {
 testthat::test_that(
   ".openalex_api_url() maps work and author prefixes to collection URLs",
   {
+    local_no_contact()
     testthat::expect_identical(
       .openalex_api_url("W2741809807"),
       "https://api.openalex.org/works/W2741809807"

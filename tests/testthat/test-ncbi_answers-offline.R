@@ -65,7 +65,7 @@ testthat::test_that(
       calls$urls,
       paste0(
         "https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/",
-        "?format=json&ids=PMC6784763%2CPMC3531190"
+        "?format=json&ids=PMC6784763%2CPMC3531190&tool=scholidonline"
       )
     )
   }

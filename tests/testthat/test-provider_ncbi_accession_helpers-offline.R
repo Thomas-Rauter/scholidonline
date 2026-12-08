@@ -35,6 +35,7 @@ entrez_http_bindings <- function(result = list(ok = TRUE)) {
 testthat::test_that(
   ".scholidonline_esummary_entrez() builds the expected ESummary request",
   {
+    local_no_contact()
     mock <- entrez_http_bindings()
 
     do.call(
@@ -53,7 +54,7 @@ testthat::test_that(
       mock$calls$url,
       paste0(
         "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi",
-        "?db=sra&id=SRR1234567&retmode=json"
+        "?db=sra&id=SRR1234567&retmode=json&tool=scholidonline"
       )
     )
     testthat::expect_true(mock$calls$rate_limit_quiet)
@@ -64,6 +65,7 @@ testthat::test_that(
 testthat::test_that(
   ".scholidonline_esummary_entrez() forwards extra query parameters",
   {
+    local_no_contact()
     mock <- entrez_http_bindings()
 
     do.call(
@@ -164,6 +166,7 @@ accession_fetch_bindings <- function(
 testthat::test_that(
   ".scholidonline_esearch_entrez() builds the expected ESearch request",
   {
+    local_no_contact()
     mock <- entrez_http_bindings()
 
     do.call(
@@ -182,7 +185,7 @@ testthat::test_that(
       mock$calls$url,
       paste0(
         "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
-        "?db=sra&term=SRR1234567&retmode=json"
+        "?db=sra&term=SRR1234567&retmode=json&tool=scholidonline"
       )
     )
     testthat::expect_true(mock$calls$rate_limit_quiet)
