@@ -121,3 +121,24 @@ testthat::test_that(
     testthat::expect_false(anyNA(out$title))
   }
 )
+
+testthat::test_that(
+  "id_metadata() answers arXiv batches larger than one request takes (B2)",
+  {
+    skip_if_no_internet_for_live_tests()
+
+    # All 101 exist (checked 2026-12-08), one more than a request takes.
+    x <- sprintf("2101.%05d", 1:101)
+    testthat::expect_gt(length(x), .scholidonline_max_ids$arxiv)
+
+    out <- id_metadata(
+      x,
+      type = "arxiv",
+      quiet = TRUE
+    )
+
+    testthat::expect_identical(out$input, x)
+    testthat::expect_identical(out$provider, rep("arxiv", 101L))
+    testthat::expect_false(anyNA(out$title))
+  }
+)

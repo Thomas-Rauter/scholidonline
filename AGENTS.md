@@ -28,7 +28,7 @@ message (format under "Git and releases").
 | Package pitch, dependencies, R floor, version | `DESCRIPTION` |
 | Change history | `NEWS.md`, `git log` |
 | Expected behaviour, offline (mocked) and live | `tests/testthat/` |
-| CI (R CMD check matrix, coverage, pkgdown) | `.github/workflows/` |
+| CI (R CMD check matrix, coverage, pkgdown, weekly live tests) | `.github/workflows/` |
 | Scope, rationale, decisions made for 1.0 | `CONTEXT.md` |
 
 ## How the code fits together
@@ -117,7 +117,9 @@ urlchecker::url_check()            # after adding or changing URLs
 
 Live tests query the real services. Run the ones you touched when you change
 a provider and have network access, and say in your reply whether you ran
-them.
+them. `filter = "-online$"` selects all of them (a bare `"online"` also
+matches `scholidonline`). CI runs them on a schedule
+(`.github/workflows/live-tests.yaml`).
 
 ## Invariants
 
