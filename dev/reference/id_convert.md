@@ -8,7 +8,7 @@ to DOI.
 ``` r
 id_convert(
   x,
-  to = scholidonline_types(),
+  to,
   from = NULL,
   provider = c("auto", .scholidonline_providers()),
   ...,
@@ -24,8 +24,8 @@ id_convert(
 
 - to:
 
-  A single target identifier type string, such as `"doi"` or `"pmid"`.
-  See
+  The identifier type to convert to: a single string, such as `"doi"` or
+  `"pmid"`. Required. See
   [`scholidonline_types()`](https://thomas-rauter.github.io/scholidonline/reference/scholidonline_types.md)
   for all supported values.
 

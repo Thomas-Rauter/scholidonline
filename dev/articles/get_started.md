@@ -130,7 +130,7 @@ scholidonline::id_exists(
 #> [1] TRUE
 ```
 
-If `type = NULL`, the type is inferred automatically:
+With the default `type = "auto"`, the type is inferred for each element:
 
 ``` r
 
@@ -145,9 +145,10 @@ scholidonline::id_exists(
 
 Return values:
 
-- TRUE → confirmed by registry
-- FALSE → confirmed not found
-- NA → cannot be classified or normalized
+- TRUE → found in the registry
+- FALSE → the registry says it doesn’t exist
+- NA → unknown: the input isn’t a usable identifier, or the request
+  failed
 
 ## Conversion: `id_convert()`
 
@@ -169,7 +170,8 @@ scholidonline::id_convert(
 #> [1] "10.1234/2013/999990"
 ```
 
-If `from = NULL`, the source type is inferred per element:
+Without `from`, or with `from = "auto"`, the source type is inferred for
+each element:
 
 ``` r
 
@@ -350,7 +352,7 @@ support linked identifiers and conversion. Use
 [`scholidonline_capabilities()`](https://thomas-rauter.github.io/scholidonline/reference/scholidonline_capabilities.md)
 as the authoritative summary.
 
-Many other identifier types (e.g., ISBN, ISSN, bibcode, RRID) are
-structurally supported by `scholid`, but are not covered by
-`scholidonline` because they lack a stable, open registry API fit for
-this package.
+Other identifier types that `scholid` recognizes, such as ISBN, ISSN,
+RRID, and bibcode, have no online support in `scholidonline`.
+`setdiff(scholid::scholid_types(), scholidonline::scholidonline_types())`
+lists them.

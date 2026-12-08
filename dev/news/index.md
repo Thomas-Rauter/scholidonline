@@ -106,6 +106,43 @@
   [`id_convert()`](https://thomas-rauter.github.io/scholidonline/reference/id_convert.md)
   finds them.
 
+- Fixed arXiv lookups of more than 10 identifiers. The arXiv API
+  returned 10 records per request unless asked for more, so
+  [`id_exists()`](https://thomas-rauter.github.io/scholidonline/reference/id_exists.md)
+  gave `FALSE`,
+  [`id_metadata()`](https://thomas-rauter.github.io/scholidonline/reference/id_metadata.md)
+  an empty row, and
+  [`id_links()`](https://thomas-rauter.github.io/scholidonline/reference/id_links.md)
+  no rows for the identifiers it left out.
+
+- Fixed `id_metadata(character())` failing with “arguments imply
+  differing number of rows” instead of returning a data frame without
+  rows, as the other functions do for empty input. When no element of
+  `x` was a usable identifier,
+  [`id_metadata()`](https://thomas-rauter.github.io/scholidonline/reference/id_metadata.md)
+  also returned every column, whatever `fields` asked for.
+
+- Fixed
+  [`id_convert()`](https://thomas-rauter.github.io/scholidonline/reference/id_convert.md)
+  without `to` converting to arXiv IDs, the first type in
+  [`scholidonline_types()`](https://thomas-rauter.github.io/scholidonline/reference/scholidonline_types.md),
+  which gave `NA` for every identifier that wasn’t one already. `to` is
+  now required, and leaving it out, or passing `to = NULL`, is an error.
+
+- Fixed NCBI and Europe PMC requests printing a message such as “Waiting
+  0.34 seconds before NCBI request.” each time the throttle made them
+  wait, hundreds of lines for a long call. As for arXiv, these messages
+  now appear only with
+  `options(scholidonline.rate_limit.verbose = TRUE)`.
+
+- Fixed
+  [`id_links()`](https://thomas-rauter.github.io/scholidonline/reference/id_links.md)
+  keeping the row names its rows had before self-links were removed,
+  such as `2` and `21`, which showed as an extra column when the result
+  was printed with
+  [`knitr::kable()`](https://rdrr.io/pkg/knitr/man/kable.html). Its rows
+  are now numbered from 1.
+
 ### New features
 
 - Added `from = "auto"` to
@@ -128,6 +165,20 @@
 - Added a User-Agent to every request, such as
   `scholidonline/0.3.0 (+https://thomas-rauter.github.io/scholidonline/)`,
   so that the services can tell which client sends them requests.
+
+- Added `options(scholidonline.email)`, a contact address that requests
+  to NCBI and Crossref carry, as these services ask. Crossref serves
+  requests with an address from its polite pool, which has higher rate
+  limits. No other service receives it.
+
+- Added support for NCBI API keys, from
+  `options(scholidonline.ncbi.api_key)` or else the `ENTREZ_KEY`
+  environment variable, which rentrez reads too. With a key, NCBI allows
+  10 requests per second instead of 3, and the NCBI throttle waits 0.11
+  seconds between requests instead of 0.34.
+
+- Named the package as `tool` in every request to NCBI, as NCBI asks
+  applications to do.
 
 - Looked up each distinct identifier once per call. An identifier that
   appears more than once in `x`, also in different forms such as

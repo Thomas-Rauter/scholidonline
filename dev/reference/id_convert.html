@@ -47,7 +47,7 @@ DOI.</p>
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">id_convert</span><span class="op">(</span></span>
 <span>  <span class="va">x</span>,</span>
-<span>  to <span class="op">=</span> <span class="fu"><a href="scholidonline_types.html">scholidonline_types</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  <span class="va">to</span>,</span>
 <span>  from <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  provider <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="fu">.scholidonline_providers</span><span class="op">(</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  <span class="va">...</span>,</span>
@@ -64,8 +64,9 @@ DOI.</p>
 
 
 <dt id="arg-to">to<a class="anchor" aria-label="anchor" href="#arg-to"></a></dt>
-<dd><p>A single target identifier type string, such as <code>"doi"</code> or
-<code>"pmid"</code>. See <code><a href="scholidonline_types.html">scholidonline_types()</a></code> for all supported values.</p></dd>
+<dd><p>The identifier type to convert to: a single string, such as
+<code>"doi"</code> or <code>"pmid"</code>. Required. See <code><a href="scholidonline_types.html">scholidonline_types()</a></code> for all
+supported values.</p></dd>
 
 
 <dt id="arg-from">from<a class="anchor" aria-label="anchor" href="#arg-from"></a></dt>

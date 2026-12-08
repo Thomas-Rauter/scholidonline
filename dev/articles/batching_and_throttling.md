@@ -49,9 +49,6 @@ vapply(
 )
 ```
 
-    ## Waiting 0.08 seconds before NCBI request.
-    ## Waiting 0.22 seconds before NCBI request.
-
     ##  31452104 999999999 
     ##      TRUE     FALSE
 
@@ -83,8 +80,6 @@ scholidonline::id_exists(
 )
 ```
 
-    ## Waiting 0.2 seconds before NCBI request.
-
     ## Warning: NCBI request returned HTTP 429.
 
     ## [1] NA NA NA
@@ -101,8 +96,6 @@ scholidonline::id_metadata(
   provider = "ncbi"
 )
 ```
-
-    ## Waiting 0.22 seconds before NCBI request.
 
     ##       input type provider                               title year
     ## 1  31452104 pmid     ncbi Molegro Virtual Docker for Docking. 2019
@@ -129,8 +122,6 @@ scholidonline::id_links(
 )
 ```
 
-    ## Waiting 0.05 seconds before NCBI request.
-
     ##        query query_type linked_type                    linked_id provider
     ## 1 PMC6784763      pmcid        pmid                     31469695     ncbi
     ## 2 PMC6784763      pmcid         doi 10.1097/EDE.0000000000001091     ncbi
@@ -148,8 +139,6 @@ scholidonline::id_convert(
   provider = "ncbi"
 )
 ```
-
-    ## Waiting 0.19 seconds before NCBI request.
 
     ## [1] "PMC6784763" NA           NA
 
@@ -220,7 +209,9 @@ access is intentionally conservative:
 options(scholidonline.arxiv.min_interval = 3)
 ```
 
-NCBI requests use a shorter default interval:
+NCBI requests use a shorter default interval, which is 0.11 seconds
+instead when you use an NCBI API key (see “Contact email and NCBI API
+key” below):
 
 ``` r
 
@@ -242,16 +233,13 @@ Europe PMC requests can also be controlled separately:
 options(scholidonline.epmc.min_interval = 1)
 ```
 
-OpenAlex recommends identifying your application in API requests. You
-can supply a contact address for the polite pool:
+The package waits without saying so. To see a message such as
+`Waiting 0.34 seconds before NCBI request.` when it waits, set:
 
 ``` r
 
-options(scholidonline.openalex.mailto = "you@example.org")
+options(scholidonline.rate_limit.verbose = TRUE)
 ```
-
-When set, this value is appended as a `mailto` query parameter on
-OpenAlex API requests made by `scholidonline`.
 
 These options affect future requests in the current R session. They do
 not change the meaning of results.
@@ -283,3 +271,47 @@ vectorized calls over manual loops. Users who need stricter provider
 etiquette can increase the provider-specific intervals. Users who
 already manage request pacing externally can disable package-managed
 waiting with `options(scholidonline.rate_limit = FALSE)`.
+
+## Contact email and NCBI API key
+
+Every request carries a User-Agent that names the package, its version,
+and its home page. NCBI and Crossref also ask clients to give a contact
+address, and Crossref serves requests that carry one from its “polite”
+pool, which has higher rate limits. To give yours:
+
+``` r
+
+options(scholidonline.email = "you@example.org")
+```
+
+NCBI receives the address as `email`, and Crossref as `mailto`. No other
+service receives it. Requests to NCBI also name the package as `tool`,
+as NCBI asks, whether or not an address is set.
+
+An NCBI API key raises the NCBI limit from 3 to 10 requests per second,
+and `scholidonline` then waits 0.11 seconds between NCBI requests
+instead of 0.34, unless `scholidonline.ncbi.min_interval` says
+otherwise. You can create a key in the settings of your NCBI account. To
+keep it out of scripts you share, put it in the `ENTREZ_KEY` environment
+variable, for example in your `~/.Renviron` file, where the rentrez
+package looks for it too:
+
+    ENTREZ_KEY=your-key
+
+Or set it for the current session:
+
+``` r
+
+options(scholidonline.ncbi.api_key = "your-key")
+```
+
+The option takes precedence over `ENTREZ_KEY`. Set it to `""` to send no
+key even when `ENTREZ_KEY` is set. The key goes only to the NCBI
+E-utilities, not to the PMC ID Converter, which doesn’t use keys. If
+NCBI rejects the key, every E-utilities request fails with HTTP 400 and
+gives `NA`, with a warning that names where the key came from.
+
+OpenAlex no longer uses contact addresses: since February 2026 it
+ignores `mailto` and offers API keys instead. `scholidonline` still
+sends `options(scholidonline.openalex.mailto)` to OpenAlex if you set
+it, but it no longer changes how OpenAlex treats your requests.
