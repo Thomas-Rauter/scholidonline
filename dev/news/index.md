@@ -1,6 +1,6 @@
 # Changelog
 
-## scholidonline (development version)
+## scholidonline 0.3.0
 
 ### Bug fixes
 

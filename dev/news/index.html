@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">scholidonline</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -36,9 +36,9 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="scholidonline-development-version">scholidonline (development version)<a class="anchor" aria-label="anchor" href="#scholidonline-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.3.0" id="scholidonline-030">scholidonline 0.3.0<a class="anchor" aria-label="anchor" href="#scholidonline-030"></a></h2>
 <div class="section level3">
-<h3 id="bug-fixes-development-version">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version"></a></h3>
+<h3 id="bug-fixes-0-3-0">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-3-0"></a></h3>
 <ul><li><p>Fixed <code>type = "auto"</code>, and <code><a href="../reference/id_convert.html">id_convert()</a></code> without <code>from</code>, returning <code>NA</code> for bare 8-digit PMIDs whose digits pass the ISSN checksum, such as <code>29456894</code>. scholid 0.2.0 detected these as ISSNs, a type without online support. scholidonline now requires scholid 0.3.0, which detects them as PMIDs.</p></li>
 <li><p>Fixed vectors of more than 200 identifiers for the NCBI PMC ID Converter, which rejects longer requests. <code><a href="../reference/id_exists.html">id_exists()</a></code> gave <code>NA</code> and <code><a href="../reference/id_links.html">id_links()</a></code> no rows for every element, and <code><a href="../reference/id_convert.html">id_convert()</a></code> gave <code>NA</code> or, with <code>provider = "auto"</code>, fell back to one Europe PMC request per element. Requests to NCBI now carry at most 200 identifiers, or 50 DOIs for DOI to PMID conversion, whose search goes in the URL. Requests to arXiv carry at most 100.</p></li>
 <li><p>Fixed identifiers containing <code>%</code> followed by two hexadecimal digits, such as the DOI <code>10.1000/ABC%20def</code>, being sent without encoding, so that the service looked up a different identifier. Every identifier is now percent-encoded in request URLs.</p></li>
@@ -60,7 +60,7 @@
 <li><p>Fixed <code><a href="../reference/id_links.html">id_links()</a></code> keeping the row names its rows had before self-links were removed, such as <code>2</code> and <code>21</code>, which showed as an extra column when the result was printed with <code><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">knitr::kable()</a></code>. Its rows are now numbered from 1.</p></li>
 </ul></div>
 <div class="section level3">
-<h3 id="new-features-development-version">New features<a class="anchor" aria-label="anchor" href="#new-features-development-version"></a></h3>
+<h3 id="new-features-0-3-0">New features<a class="anchor" aria-label="anchor" href="#new-features-0-3-0"></a></h3>
 <ul><li><p>Added <code>from = "auto"</code> to <code><a href="../reference/id_convert.html">id_convert()</a></code>. It infers the source type like <code>from = NULL</code>, matching <code>type = "auto"</code> in <code><a href="../reference/id_exists.html">id_exists()</a></code>, <code><a href="../reference/id_metadata.html">id_metadata()</a></code>, and <code><a href="../reference/id_links.html">id_links()</a></code>.</p></li>
 <li><p>Accepted each type’s resolver URL and CURIE as input, which scholid 0.3.0 reads. Forms that gave <code>NA</code> before include PubMed and PMC URLs, such as <code>https://pubmed.ncbi.nlm.nih.gov/31452104/</code>, and CURIEs such as <code>pubmed:31452104</code>, <code>pmc:PMC6784763</code>, and <code>openalex:W2741809807</code>. With <code>type = "arxiv"</code>, arXiv DOIs such as <code>10.48550/arXiv.2101.00001</code> are accepted too. The definitions vignette of scholid lists the forms of each type.</p></li>
 <li><p>Added a User-Agent to every request, such as <code>scholidonline/0.3.0 (+https://thomas-rauter.github.io/scholidonline/)</code>, so that the services can tell which client sends them requests.</p></li>
@@ -72,11 +72,11 @@
 <li><p>Added the <code>auto_providers</code> column to <code><a href="../reference/scholidonline_capabilities.html">scholidonline_capabilities()</a></code>: the providers that <code>provider = "auto"</code> tries, in order.</p></li>
 </ul></div>
 <div class="section level3">
-<h3 id="internal-improvements-development-version">Internal improvements<a class="anchor" aria-label="anchor" href="#internal-improvements-development-version"></a></h3>
+<h3 id="internal-improvements-0-3-0">Internal improvements<a class="anchor" aria-label="anchor" href="#internal-improvements-0-3-0"></a></h3>
 <ul><li>Sped up reading the input by normalizing each type’s identifiers together instead of one at a time. Preparing 9,000 identifiers now takes about 0.1 seconds instead of 5.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="dependencies-development-version">Dependencies<a class="anchor" aria-label="anchor" href="#dependencies-development-version"></a></h3>
+<h3 id="dependencies-0-3-0">Dependencies<a class="anchor" aria-label="anchor" href="#dependencies-0-3-0"></a></h3>
 <ul><li>Raised the minimum R version to 4.1.0, which current httr2 releases need, and required scholid &gt;= 0.3.0, httr2 &gt;= 1.0.0, and rlang &gt;= 1.0.0.</li>
 </ul></div>
 </div>
