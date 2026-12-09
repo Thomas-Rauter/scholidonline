@@ -169,12 +169,22 @@ intentionally conservative:
 options(scholidonline.arxiv.min_interval = 3)
 ```
 
-NCBI requests use a shorter default interval, which is 0.11 seconds instead
-when you use an NCBI API key (see "Contact email and NCBI API key" below):
+NCBI requests are 0.4 seconds apart by default, or 0.11 seconds when you use
+an NCBI API key (see "Contact email and NCBI API key" below). NCBI allows 3
+requests per second without a key, but it counts them by when they arrive,
+so requests sent exactly a third of a second apart can still exceed the
+limit. To set the interval yourself:
 
 ```{r NCBI throttling, eval = TRUE}
-options(scholidonline.ncbi.min_interval = 0.34)
+options(scholidonline.ncbi.min_interval = 0.4)
 ```
+
+When a service turns a request away with HTTP 429 (too many requests) or 503
+(service unavailable), `scholidonline` sends it once more. It first waits as
+long as the service asks in its `Retry-After` header, or 1 second if the
+service doesn't say, and it doesn't send the request again if the service
+asks for more than 10 seconds. This retry also happens with
+`options(scholidonline.rate_limit = FALSE)`.
 
 NCBI accession types (GEO, BioProject, RefSeq, SRA, and genome assembly) may
 issue multiple Entrez requests per identifier. Under heavy burst usage you may
@@ -190,7 +200,7 @@ options(scholidonline.epmc.min_interval = 1)
 ```
 
 The package waits without saying so. To see a message such as
-`Waiting 0.34 seconds before NCBI request.` when it waits, set:
+`Waiting 0.4 seconds before NCBI request.` when it waits, set:
 
 ```{r rate limit messages, eval = TRUE}
 options(scholidonline.rate_limit.verbose = TRUE)
@@ -242,7 +252,7 @@ service receives it. Requests to NCBI also name the package as `tool`, as NCBI
 asks, whether or not an address is set.
 
 An NCBI API key raises the NCBI limit from 3 to 10 requests per second, and
-`scholidonline` then waits 0.11 seconds between NCBI requests instead of 0.34,
+`scholidonline` then waits 0.11 seconds between NCBI requests instead of 0.4,
 unless `scholidonline.ncbi.min_interval` says otherwise. You can create a key
 in the settings of your NCBI account. To keep it out of scripts you share, put
 it in the `ENTREZ_KEY` environment variable, for example in your `~/.Renviron`

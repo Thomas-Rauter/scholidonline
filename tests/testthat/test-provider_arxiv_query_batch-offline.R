@@ -100,6 +100,12 @@ testthat::test_that(
       .scholidonline_resp_status = function(resp) {
         503L
       },
+      .scholidonline_resp_header = function(resp, header) {
+        NULL
+      },
+      .scholidonline_http_retry_sleep = function(seconds) {
+        invisible(NULL)
+      },
       .arxiv_rate_limit = function(quiet = FALSE) {
         invisible(NULL)
       }

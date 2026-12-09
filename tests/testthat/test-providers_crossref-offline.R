@@ -35,6 +35,12 @@ crossref_http_bindings <- function(
     .scholidonline_resp_status = function(resp) {
       status
     },
+    .scholidonline_resp_header = function(resp, header) {
+      NULL
+    },
+    .scholidonline_http_retry_sleep = function(seconds) {
+      invisible(NULL)
+    },
     .scholidonline_resp_body_json = function(resp, ...) {
       json
     },

@@ -63,7 +63,7 @@ testthat::test_that(
     rlang::local_options(scholidonline.ncbi.api_key = "")
     testthat::expect_identical(
       .scholidonline_rate_limit_service_config("ncbi")$default_interval,
-      0.34
+      0.4
     )
 
     rlang::local_options(scholidonline.ncbi.api_key = "KEY")

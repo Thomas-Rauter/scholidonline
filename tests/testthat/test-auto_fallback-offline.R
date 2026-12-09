@@ -21,8 +21,10 @@ testthat::test_that(
       c(TRUE, TRUE)
     )
 
+    # NCBI got each of its 4 requests twice: the HTTP layer sends a request
+    # that gets HTTP 503 once more.
     epmc <- grepl("^https://www\\.ebi\\.ac\\.uk/", calls$urls)
-    testthat::expect_identical(sum(!epmc), 4L)
+    testthat::expect_identical(sum(!epmc), 8L)
     testthat::expect_identical(sum(epmc), 6L)
   }
 )
@@ -172,8 +174,10 @@ testthat::test_that(
       NA
     )
 
+    # Two requests while doi.org was up, and one while it was down, sent
+    # twice because it got HTTP 503.
     urls <- c(calls$urls, calls_down$urls)
-    testthat::expect_length(urls, 3L)
+    testthat::expect_length(urls, 4L)
     testthat::expect_true(all(startsWith(urls, "https://doi.org/")))
   }
 )

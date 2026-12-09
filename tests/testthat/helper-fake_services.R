@@ -336,19 +336,44 @@ fake_doi_org_csl <- function(doi) {
 }
 
 
+# NCBI's answer to a request over its rate limit. The status and headers are
+# those E-utilities sent the live-test workflow on 2026-12-09; the body is
+# the one NCBI documents, with an example address.
+fake_rate_limited <- function() {
+  httr2::response(
+    status_code = 429L,
+    headers = list(
+      `Content-Type` = "application/json",
+      `Retry-After` = "2",
+      `X-RateLimit-Limit` = "3",
+      `X-RateLimit-Remaining` = "0"
+    ),
+    body = charToRaw(
+      paste0(
+        "{\"error\":\"API rate limit exceeded\",",
+        "\"api-key\":\"203.0.113.7\",\"count\":\"4\",\"limit\":\"3\"}"
+      )
+    )
+  )
+}
+
+
 # Answers requests to the fake services, and gives 404 for anything else.
 # The services named in `down` (any of "ncbi", "arxiv", "epmc", "crossref"
-# and "doi.org") answer 503 instead. Requests skip the throttles unless
-# `throttle` is TRUE, and carry no contact email or NCBI API key
-# (local_no_contact() in helpers.R). Returns an environment whose `urls`
-# element lists the requests in order.
+# and "doi.org") answer 503 instead, and those named in `busy` answer their
+# first request with fake_rate_limited(). Requests skip the throttles and
+# the wait before a retry unless `throttle` is TRUE, and carry no contact
+# email or NCBI API key (local_no_contact() in helpers.R). Returns an
+# environment whose `urls` element lists the requests in order.
 local_fake_services <- function(
     down = character(),
+    busy = character(),
     throttle = FALSE,
     env = parent.frame()
 ) {
   calls <- new.env(parent = emptyenv())
   calls$urls <- character()
+  turned_away <- character()
   local_no_contact(env = env)
 
   if (!throttle) {
@@ -404,6 +429,11 @@ local_fake_services <- function(
 
       if (service %in% down) {
         return(httr2::response(status_code = 503L))
+      }
+
+      if (service %in% setdiff(busy, turned_away)) {
+        turned_away <<- c(turned_away, service)
+        return(fake_rate_limited())
       }
 
       switch(

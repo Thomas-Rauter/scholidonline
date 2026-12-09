@@ -105,6 +105,26 @@
 }
 
 
+#' HTTP header wrapper
+#'
+#' @param resp An httr2 response object.
+#' @param header A single header name; case is ignored.
+#'
+#' @return The header's value as a single string, or `NULL` if the response
+#'   has no such header.
+#'
+#' @noRd
+.scholidonline_resp_header <- function(
+    resp,
+    header
+) {
+  httr2::resp_header(
+    resp = resp,
+    header = header
+  )
+}
+
+
 #' HTTP JSON body wrapper
 #'
 #' @param resp An httr2 response object.

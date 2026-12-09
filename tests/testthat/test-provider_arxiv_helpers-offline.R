@@ -137,50 +137,36 @@ testthat::test_that("arXiv rate limiter waits between requests", {
 })
 
 testthat::test_that("arXiv query retries once after HTTP 429", {
+  throttle <- local_no_throttle()
   attempts <- 0L
 
+  # The HTTP layer retries, for every service; a retry that gets the
+  # answer needs no warning.
   testthat::local_mocked_bindings(
-    Sys.sleep = function(time) {
-      invisible(NULL)
-    },
-    .package = "base"
-  )
-
-  testthat::local_mocked_bindings(
-    .scholidonline_http_perform = function(url, service, quiet, ...) {
-      testthat::expect_identical(service, "arxiv")
+    .scholidonline_req_perform_safe = function(req) {
       attempts <<- attempts + 1L
-      structure(
-        list(attempt = attempts),
-        class = "mock_arxiv_resp"
-      )
-    },
-    .scholidonline_resp_status = function(resp) {
-      if (resp$attempt == 1L) {
-        429L
-      } else {
-        200L
+
+      if (attempts == 1L) {
+        return(httr2::response(status_code = 429L))
       }
-    },
-    .scholidonline_http_string_from_response = function(
-        resp,
-        quiet,
-        provider_label
-    ) {
-      testthat::expect_identical(resp$attempt, 2L)
-      "<feed></feed>"
-    },
-    .arxiv_rate_limit = function(quiet = FALSE) {
-      invisible(NULL)
+
+      httr2::response(
+        status_code = 200L,
+        headers = list(`Content-Type` = "application/atom+xml"),
+        body = charToRaw("<feed></feed>")
+      )
     }
   )
 
-  testthat::expect_warning(
-    out <- .arxiv_query_id_list("0706.0001", quiet = FALSE),
-    "arXiv request rate-limited (HTTP 429); retrying once.",
-    fixed = TRUE
+  testthat::expect_no_warning(
+    out <- .arxiv_query_id_list("0706.0001", quiet = FALSE)
   )
 
   testthat::expect_identical(out, "<feed></feed>")
   testthat::expect_identical(attempts, 2L)
+  testthat::expect_identical(
+    throttle$waits,
+    .scholidonline_http_retry_default_wait
+  )
+  testthat::expect_identical(throttle$services, c("arxiv", "arxiv"))
 })

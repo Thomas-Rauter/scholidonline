@@ -94,20 +94,23 @@ local_no_contact <- function(env = parent.frame()) {
 }
 
 
-#' Replace the throttles with stubs that record which service waited
+#' Replace the throttles and the wait before a retry with stubs that record
 #'
 #' @description
 #' Lets offline tests send many mocked requests without sleeping between
-#' them, and shows which requests were throttled.
+#' them, also when a mocked HTTP 429 or 503 makes the HTTP layer send a
+#' request once more, and shows which requests were throttled.
 #'
 #' @param env The frame of the test the stubs are for.
 #'
 #' @return An environment whose `services` element lists, in order, the
-#'   service of every throttled request.
+#'   service of every throttled request, and whose `waits` element lists the
+#'   seconds of every wait before a retry.
 #' @keywords internal
 local_no_throttle <- function(env = parent.frame()) {
   calls <- new.env(parent = emptyenv())
   calls$services <- character()
+  calls$waits <- numeric()
 
   record <- function(service) {
     force(service)
@@ -121,6 +124,10 @@ local_no_throttle <- function(env = parent.frame()) {
     .arxiv_rate_limit = record("arxiv"),
     .epmc_rate_limit = record("epmc"),
     .ncbi_rate_limit = record("ncbi"),
+    .scholidonline_http_retry_sleep = function(seconds) {
+      calls$waits <- c(calls$waits, seconds)
+      invisible(NULL)
+    },
     .package = "scholidonline",
     .env = env
   )

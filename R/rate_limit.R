@@ -219,8 +219,11 @@
 #'
 #' @description
 #' NCBI allows 3 requests per second without an API key and 10 with one
-#' (`.scholidonline_ncbi_api_key()`), so its default interval is a little
-#' longer than 1/3 or 1/10 of a second.
+#' (`.scholidonline_ncbi_api_key()`). It counts the requests that arrive
+#' within one second, so requests sent exactly 1/3 of a second apart can
+#' arrive as 4 within a second and earn HTTP 429. The default intervals leave
+#' room for that: 4 requests 0.4 seconds apart span 1.2 seconds, and 11
+#' requests 0.11 seconds apart span 1.1 seconds.
 #'
 #' @param service A single provider service name.
 #'
@@ -233,7 +236,7 @@
     ncbi = list(
       interval_option = "scholidonline.ncbi.min_interval",
       default_interval = if (is.null(.scholidonline_ncbi_api_key())) {
-        0.34
+        0.4
       } else {
         0.11
       },

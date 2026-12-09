@@ -33,6 +33,19 @@
 - Fixed requests without a timeout, so a stalled connection could hang the
   call. A request now fails after 60 seconds and gives `NA` with a warning.
 
+- Fixed NCBI requests getting HTTP 429 on fast networks, which gave `NA` for
+  every identifier in the request, up to 200. NCBI allows 3 requests per
+  second and counts them by when they arrive, so requests sent 0.34 seconds
+  apart could arrive as 4 within a second. Without an API key, NCBI requests
+  are now 0.4 seconds apart.
+
+- Fixed a request that a service turned away with HTTP 429 or 503 giving
+  `NA` at once. Such a request is now sent once more, after the wait the
+  service asks for in its `Retry-After` header, or 1 second if it doesn't
+  say; if it asks for more than 10 seconds, there is no retry. Before, only
+  arXiv requests were retried after HTTP 429, with a warning even when the
+  retry succeeded.
+
 - Fixed `id_links()` aborting in auto mode when one element's type has no
   link discovery, as in `id_links(c("31452104", "P12345"))`. Such elements
   now give no rows. With an explicit `type`, such as `type = "uniprot"`, it
@@ -136,7 +149,7 @@
 - Added support for NCBI API keys, from `options(scholidonline.ncbi.api_key)`
   or else the `ENTREZ_KEY` environment variable, which rentrez reads too.
   With a key, NCBI allows 10 requests per second instead of 3, and the NCBI
-  throttle waits 0.11 seconds between requests instead of 0.34.
+  throttle waits 0.11 seconds between requests instead of 0.4.
 
 - Named the package as `tool` in every request to NCBI, as NCBI asks
   applications to do.

@@ -37,6 +37,12 @@ fake_http_bindings <- function(
       .scholidonline_resp_status = function(resp) {
         status
       },
+      .scholidonline_resp_header = function(resp, header) {
+        NULL
+      },
+      .scholidonline_http_retry_sleep = function(seconds) {
+        invisible(NULL)
+      },
       .scholidonline_resp_body_json = function(resp, ...) {
         if (is.null(json)) {
           stop("bad json", call. = FALSE)
@@ -312,6 +318,89 @@ testthat::test_that(
       sort(throttle$services),
       c("arxiv", "epmc", "ncbi")
     )
+  }
+)
+
+
+testthat::test_that(
+  ".scholidonline_http_retry_wait() follows Retry-After after 429 and 503",
+  {
+    wait_for <- function(status, retry_after = NULL) {
+      headers <- if (is.null(retry_after)) {
+        list()
+      } else {
+        list(`Retry-After` = retry_after)
+      }
+
+      .scholidonline_http_retry_wait(
+        resp = httr2::response(status_code = status, headers = headers)
+      )
+    }
+
+    testthat::expect_identical(wait_for(429L, "2"), 2)
+    testthat::expect_identical(wait_for(429L, "0"), 0)
+    testthat::expect_identical(
+      wait_for(429L, as.character(.scholidonline_http_retry_max_wait)),
+      .scholidonline_http_retry_max_wait
+    )
+    testthat::expect_identical(
+      wait_for(503L),
+      .scholidonline_http_retry_default_wait
+    )
+
+    testthat::expect_null(
+      wait_for(429L, as.character(.scholidonline_http_retry_max_wait + 1))
+    )
+    testthat::expect_null(wait_for(503L, "Wed, 09 Dec 2026 15:16:19 GMT"))
+    testthat::expect_null(wait_for(200L))
+    testthat::expect_null(wait_for(404L))
+    testthat::expect_null(wait_for(500L, "2"))
+    testthat::expect_null(.scholidonline_http_retry_wait(resp = NULL))
+  }
+)
+
+
+testthat::test_that(
+  ".scholidonline_http_perform() sends a turned-away request once more",
+  {
+    throttle <- local_no_throttle()
+    answers <- list()
+    sent <- 0L
+
+    testthat::local_mocked_bindings(
+      .scholidonline_req_perform_safe = function(req) {
+        sent <<- sent + 1L
+        answers[[sent]]
+      }
+    )
+
+    perform <- function(...) {
+      answers <<- list(...)
+      sent <<- 0L
+      .scholidonline_http_perform(
+        url = "https://example.org",
+        service = "ncbi",
+        quiet = TRUE
+      )
+    }
+
+    resp <- perform(fake_rate_limited(), httr2::response(status_code = 200L))
+    testthat::expect_identical(.scholidonline_resp_status(resp), 200L)
+    testthat::expect_identical(sent, 2L)
+    testthat::expect_identical(throttle$waits, 2)
+    testthat::expect_identical(throttle$services, c("ncbi", "ncbi"))
+
+    # A second refusal is the answer; there is no third request.
+    resp <- perform(fake_rate_limited(), fake_rate_limited())
+    testthat::expect_identical(.scholidonline_resp_status(resp), 429L)
+    testthat::expect_identical(sent, 2L)
+
+    # Failed requests and other statuses are not sent again.
+    testthat::expect_null(perform(NULL))
+    testthat::expect_identical(sent, 1L)
+    resp <- perform(httr2::response(status_code = 500L))
+    testthat::expect_identical(sent, 1L)
+    testthat::expect_identical(throttle$waits, c(2, 2))
   }
 )
 
@@ -726,5 +815,37 @@ testthat::test_that(
     testthat::expect_identical(out, pmids)
     testthat::expect_identical(lengths(searched), c(50L, 1L))
     testthat::expect_identical(throttle$services, rep("ncbi", 4L))
+  }
+)
+
+
+testthat::test_that(
+  "a request NCBI turns away with HTTP 429 gets its answer on the second try",
+  {
+    calls <- local_fake_services(busy = "ncbi")
+    waits <- numeric()
+
+    testthat::local_mocked_bindings(
+      .scholidonline_http_retry_sleep = function(seconds) {
+        waits <<- c(waits, seconds)
+        invisible(NULL)
+      }
+    )
+
+    # On fast networks, NCBI answered the fourth of four requests 0.34
+    # seconds apart with HTTP 429, and the whole chunk of up to 200 PMIDs
+    # in it gave NA.
+    testthat::expect_no_warning(
+      out <- id_convert(
+        fake_articles$pmid[1:2],
+        to = "doi",
+        provider = "ncbi"
+      )
+    )
+
+    testthat::expect_identical(out, fake_articles$doi[1:2])
+    testthat::expect_identical(waits, 2)
+    testthat::expect_length(calls$urls, 2L)
+    testthat::expect_identical(calls$urls[[1L]], calls$urls[[2L]])
   }
 )

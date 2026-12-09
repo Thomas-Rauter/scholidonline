@@ -5,12 +5,14 @@
 # service asks clients to send (NCBI's tool, the contact email and the NCBI
 # API key, from the options read in .scholidonline_service_query()), and the
 # request it sends carries the package's User-Agent and a timeout
-# (.scholidonline_request() in R/http-wrappers.R). A request that fails for
-# any reason gives NULL, never an error. Providers build URLs with
-# .scholidonline_url(), which percent-encodes every path segment and query
-# value, and read the answer with .scholidonline_http_json(),
-# .scholidonline_http_exists() or .scholidonline_http_string_from_response().
-# Batch providers split long inputs with .scholidonline_in_chunks().
+# (.scholidonline_request() in R/http-wrappers.R). A request that the service
+# turns away with HTTP 429 or 503 is sent once more, after the wait the
+# service asks for. A request that fails for any reason gives NULL, never an
+# error. Providers build URLs with .scholidonline_url(), which percent-encodes
+# every path segment and query value, and read the answer with
+# .scholidonline_http_json(), .scholidonline_http_exists() or
+# .scholidonline_http_string_from_response(). Batch providers split long
+# inputs with .scholidonline_in_chunks().
 
 
 # Constants --------------------------------------------------------------------
@@ -24,6 +26,37 @@
 #'
 #' @noRd
 .scholidonline_http_timeout <- 60
+
+
+#' Statuses after which a request is sent once more
+#'
+#' @description
+#' HTTP 429 (too many requests) and 503 (service unavailable) say that the
+#' service turned the request away for now, not that the request is wrong.
+#' NCBI answers 429 with `Retry-After: 2` when requests arrive faster than
+#' its rate limit, and Europe PMC answers 503 for a moment now and then.
+#'
+#' @noRd
+.scholidonline_http_retry_statuses <- c(429L, 503L)
+
+
+#' Longest wait before a request is sent once more
+#'
+#' @description
+#' Seconds. A service that asks for a longer wait in its `Retry-After`
+#' header gets no second request, so that one call never stalls for long.
+#'
+#' @noRd
+.scholidonline_http_retry_max_wait <- 10
+
+
+#' Wait before a request is sent once more, if the service doesn't say
+#'
+#' @description
+#' Seconds, for a response without a `Retry-After` header.
+#'
+#' @noRd
+.scholidonline_http_retry_default_wait <- 1
 
 
 #' Service endpoints
@@ -252,7 +285,10 @@
 #' service asks clients to send (`.scholidonline_service_query()`), waits
 #' for the service's throttle, never lets httr2 turn an HTTP status into an
 #' error, and returns `NULL` when the request fails (no connection, timeout,
-#' ...).
+#' ...). When the service turns the request away with a status in
+#' `.scholidonline_http_retry_statuses`, it waits as long as
+#' `.scholidonline_http_retry_wait()` says and sends the request once more,
+#' through the throttle again, and returns that second response.
 #'
 #' @inheritParams .scholidonline_http_json
 #'
@@ -291,7 +327,85 @@
     quiet = quiet
   )
 
+  resp <- .scholidonline_req_perform_safe(req = req)
+  wait <- .scholidonline_http_retry_wait(resp = resp)
+
+  if (is.null(wait)) {
+    return(resp)
+  }
+
+  .scholidonline_http_retry_sleep(seconds = wait)
+
+  .scholidonline_http_throttle(
+    service = service,
+    quiet = quiet
+  )
+
   .scholidonline_req_perform_safe(req = req)
+}
+
+
+#' Decide whether, and after how long, to send a request once more
+#'
+#' @description
+#' A response with a status in `.scholidonline_http_retry_statuses` gets a
+#' second request after the number of seconds in its `Retry-After` header,
+#' or `.scholidonline_http_retry_default_wait` without one. A wait longer
+#' than `.scholidonline_http_retry_max_wait`, or a `Retry-After` that is not
+#' a number of seconds (it may also be a date), gives no second request.
+#'
+#' @param resp An httr2 response object, or `NULL` for a failed request.
+#'
+#' @return Seconds to wait, or `NULL` for no second request.
+#'
+#' @noRd
+.scholidonline_http_retry_wait <- function(resp) {
+  if (is.null(resp)) {
+    return(NULL)
+  }
+
+  status <- .scholidonline_resp_status(resp = resp)
+
+  if (!status %in% .scholidonline_http_retry_statuses) {
+    return(NULL)
+  }
+
+  after <- .scholidonline_resp_header(
+    resp = resp,
+    header = "Retry-After"
+  )
+
+  if (is.null(after)) {
+    return(.scholidonline_http_retry_default_wait)
+  }
+
+  if (!grepl("^\\s*[0-9]+\\s*$", after)) {
+    return(NULL)
+  }
+
+  wait <- as.numeric(after)
+
+  if (wait > .scholidonline_http_retry_max_wait) {
+    return(NULL)
+  }
+
+  wait
+}
+
+
+#' Wait before a request is sent once more
+#'
+#' @description
+#' A function of its own so that offline tests can replace the wait.
+#'
+#' @param seconds Seconds to wait.
+#'
+#' @return Invisibly returns `NULL`.
+#'
+#' @noRd
+.scholidonline_http_retry_sleep <- function(seconds) {
+  Sys.sleep(seconds)
+  invisible(NULL)
 }
 
 

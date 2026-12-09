@@ -69,10 +69,11 @@ send every request through the HTTP layer in `R/http_helpers.R`. Its
 clients to send (`.scholidonline_service_query()`: NCBI's tool name, and the
 contact email and NCBI API key that the user's options give), waits if the
 service has a throttle in `R/rate_limit.R`, gives the request the package's
-User-Agent and a timeout, and turns a failed request into `NULL`. Batch
-providers split long inputs with `.scholidonline_in_chunks()`. The layer
-reaches httr2 only through the thin wrappers in `R/http-wrappers.R`.
-Consequences:
+User-Agent and a timeout, sends a request that the service turns away with
+HTTP 429 or 503 once more after the wait the service asks for, and turns a
+failed request into `NULL`. Batch providers split long inputs with
+`.scholidonline_in_chunks()`. The layer reaches httr2 only through the thin
+wrappers in `R/http-wrappers.R`. Consequences:
 
 - A dispatcher's name is its registration, and each provider the registry
   lists needs a provider function of that name. `test-registry-offline.R`
@@ -92,6 +93,11 @@ Consequences:
   parameters, the User-Agent and the timeout. `test-http_helpers-offline.R`
   sends a request for every provider and operation in the registry and
   checks all four.
+- A mocked HTTP 429 or 503 is sent once more, after the HTTP layer reads
+  its `Retry-After` header and waits. Offline tests that fake responses
+  also replace `.scholidonline_resp_header()` and
+  `.scholidonline_http_retry_sleep()`, or call `local_no_throttle()`
+  (`tests/testthat/helpers.R`), which replaces the wait.
 - `R/http-wrappers.R` is the only file that calls httr2, and the offline
   tests mock its functions. Code that calls httr2 anywhere else can't be
   mocked that way, and its offline tests fail at the network guard (see
