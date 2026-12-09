@@ -114,6 +114,47 @@ scholidonline::scholidonline_capabilities()
     ## 38        sra      meta   <NA>              auto, ncbi             ncbi
     ## 39    uniprot    exists   <NA>           auto, uniprot          uniprot
     ## 40    uniprot      meta   <NA>           auto, uniprot          uniprot
+    ##       auto_providers
+    ## 1              arxiv
+    ## 2              arxiv
+    ## 3              arxiv
+    ## 4               ncbi
+    ## 5               ncbi
+    ## 6               ncbi
+    ## 7               ncbi
+    ## 8            doi.org
+    ## 9           crossref
+    ## 10 crossref, doi.org
+    ## 11        ncbi, epmc
+    ## 12        ncbi, epmc
+    ## 13              ncbi
+    ## 14              ncbi
+    ## 15          openalex
+    ## 16          openalex
+    ## 17          openalex
+    ## 18          openalex
+    ## 19          openalex
+    ## 20             orcid
+    ## 21             orcid
+    ## 22             orcid
+    ## 23        ncbi, epmc
+    ## 24        ncbi, epmc
+    ## 25        ncbi, epmc
+    ## 26        ncbi, epmc
+    ## 27        ncbi, epmc
+    ## 28        ncbi, epmc
+    ## 29        ncbi, epmc
+    ## 30        ncbi, epmc
+    ## 31        ncbi, epmc
+    ## 32        ncbi, epmc
+    ## 33              ncbi
+    ## 34              ncbi
+    ## 35               ror
+    ## 36               ror
+    ## 37              ncbi
+    ## 38              ncbi
+    ## 39           uniprot
+    ## 40           uniprot
 
 ``` r
 # Check if an ID exists online
@@ -162,9 +203,9 @@ out <- scholidonline::id_links(
 knitr::kable(out)
 ```
 
-|     | query    | query_type | linked_type | linked_id                    | provider |
-|:----|:---------|:-----------|:------------|:-----------------------------|:---------|
-| 2   | 31452104 | pmid       | doi         | 10.1007/978-1-4939-9752-7_10 | epmc     |
+| query    | query_type | linked_type | linked_id                    | provider |
+|:---------|:-----------|:------------|:-----------------------------|:---------|
+| 31452104 | pmid       | doi         | 10.1007/978-1-4939-9752-7_10 | epmc     |
 
 ## Relationship to scholid
 

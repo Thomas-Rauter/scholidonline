@@ -1,7 +1,7 @@
 Package: scholidonline
 Type: Package
 Title: Resolution, Conversion, Linking and Metadata for Scholarly Identifiers
-Version: 0.2.0
+Version: 0.3.0
 Language: en-US
 Authors@R:
     person("Thomas", "Rauter",
