@@ -5,7 +5,9 @@
 # Services fail now and then (NCBI answers 429, Europe PMC 503), so a test
 # file with a failure or a skip runs again 15 minutes later, and the run
 # fails only if it fails or skips again. Skips count because the live tests
-# skip when a service gives no answer, which drift can cause too.
+# skip when a service gives no answer, which drift can cause too. The live
+# tests pass quiet = TRUE, which hides the warnings that name the HTTP
+# status, so the second run logs every request and the status it got.
 
 on:
   schedule:
@@ -61,6 +63,8 @@ jobs:
               "\n"
             )
             Sys.sleep(15 * 60)
+
+            options(httr2_verbosity = 1L)
 
             names <- sub("^test-(.*)\\.R$", "\\1", files)
             files <- run_live_tests(
