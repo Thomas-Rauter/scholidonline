@@ -80,9 +80,7 @@ scholidonline::id_exists(
 )
 ```
 
-    ## Warning: NCBI request returned HTTP 429.
-
-    ## [1] NA NA NA
+    ## [1]  TRUE FALSE    NA
 
 Likewise,
 [`id_metadata()`](https://thomas-rauter.github.io/scholidonline/reference/id_metadata.md)

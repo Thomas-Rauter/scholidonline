@@ -88,7 +88,7 @@ separately.
 ``` r
 # \donttest{
   out <- id_links("31452104", provider = "epmc")
-#> Warning: Europe PMC request returned HTTP 503.
+#> Warning: Europe PMC request failed.
   knitr::kable(out)
 #> 
 #> 
