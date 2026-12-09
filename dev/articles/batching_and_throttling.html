@@ -224,11 +224,20 @@ previous request.</p>
 access is intentionally conservative:</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">options</a></span><span class="op">(</span>scholidonline.arxiv.min_interval <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
-<p>NCBI requests use a shorter default interval, which is 0.11 seconds
-instead when you use an NCBI API key (see “Contact email and NCBI API
-key” below):</p>
+<p>NCBI requests are 0.4 seconds apart by default, or 0.11 seconds when
+you use an NCBI API key (see “Contact email and NCBI API key” below).
+NCBI allows 3 requests per second without a key, but it counts them by
+when they arrive, so requests sent exactly a third of a second apart can
+still exceed the limit. To set the interval yourself:</p>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">options</a></span><span class="op">(</span>scholidonline.ncbi.min_interval <span class="op">=</span> <span class="fl">0.34</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">options</a></span><span class="op">(</span>scholidonline.ncbi.min_interval <span class="op">=</span> <span class="fl">0.4</span><span class="op">)</span></span></code></pre></div>
+<p>When a service turns a request away with HTTP 429 (too many requests)
+or 503 (service unavailable), <code>scholidonline</code> sends it once
+more. It first waits as long as the service asks in its
+<code>Retry-After</code> header, or 1 second if the service doesn’t say,
+and it doesn’t send the request again if the service asks for more than
+10 seconds. This retry also happens with
+<code>options(scholidonline.rate_limit = FALSE)</code>.</p>
 <p>NCBI accession types (GEO, BioProject, RefSeq, SRA, and genome
 assembly) may issue multiple Entrez requests per identifier. Under heavy
 burst usage you may still see occasional HTTP 429 responses. If that
@@ -241,7 +250,7 @@ identifier does not exist.</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">options</a></span><span class="op">(</span>scholidonline.epmc.min_interval <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
 <p>The package waits without saying so. To see a message such as
-<code>Waiting 0.34 seconds before NCBI request.</code> when it waits,
+<code>Waiting 0.4 seconds before NCBI request.</code> when it waits,
 set:</p>
 <div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">options</a></span><span class="op">(</span>scholidonline.rate_limit.verbose <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
@@ -291,7 +300,7 @@ name the package as <code>tool</code>, as NCBI asks, whether or not an
 address is set.</p>
 <p>An NCBI API key raises the NCBI limit from 3 to 10 requests per
 second, and <code>scholidonline</code> then waits 0.11 seconds between
-NCBI requests instead of 0.34, unless
+NCBI requests instead of 0.4, unless
 <code>scholidonline.ncbi.min_interval</code> says otherwise. You can
 create a key in the settings of your NCBI account. To keep it out of
 scripts you share, put it in the <code>ENTREZ_KEY</code> environment
