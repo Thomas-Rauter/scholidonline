@@ -8,7 +8,7 @@ to DOI.
 ``` r
 id_convert(
   x,
-  to = scholidonline_types(),
+  to,
   from = NULL,
   provider = c("auto", .scholidonline_providers()),
   ...,
@@ -24,21 +24,24 @@ id_convert(
 
 - to:
 
-  A single target identifier type string, such as `"doi"` or `"pmid"`.
-  See
+  The identifier type to convert to: a single string, such as `"doi"` or
+  `"pmid"`. Required. See
   [`scholidonline_types()`](https://thomas-rauter.github.io/scholidonline/reference/scholidonline_types.md)
   for all supported values.
 
 - from:
 
-  A single source identifier type string, or `NULL` to infer the source
-  type for each element of `x`.
+  A single source identifier type string, `"auto"`, or `NULL`. Use
+  `NULL` or `"auto"` to infer the source type for each element of `x`.
 
 - provider:
 
   A single provider string specifying which online service to use for
-  the conversion. Use `"auto"` to use the default provider for the
-  requested conversion. In most cases, `"auto"` is appropriate.
+  the conversion. Use `"auto"` to try the providers that
+  [`scholidonline_capabilities()`](https://thomas-rauter.github.io/scholidonline/reference/scholidonline_capabilities.md)
+  lists in `auto_providers` for the conversion, in order: an identifier
+  goes to the next provider only if the previous one gave `NA`. In most
+  cases, `"auto"` is appropriate.
 
 - ...:
 

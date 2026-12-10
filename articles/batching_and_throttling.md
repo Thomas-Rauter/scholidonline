@@ -49,9 +49,6 @@ vapply(
 )
 ```
 
-    ## Waiting 0.08 seconds before NCBI request.
-    ## Waiting 0.23 seconds before NCBI request.
-
     ##  31452104 999999999 
     ##      TRUE     FALSE
 
@@ -83,12 +80,7 @@ scholidonline::id_exists(
 )
 ```
 
-    ## Waiting 0.2 seconds before NCBI request.
-
-    ## Warning: HTTP request failed (429):
-    ## https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi
-
-    ## [1] NA NA NA
+    ## [1]  TRUE FALSE    NA
 
 Likewise,
 [`id_metadata()`](https://thomas-rauter.github.io/scholidonline/reference/id_metadata.md)
@@ -103,16 +95,14 @@ scholidonline::id_metadata(
 )
 ```
 
-    ## Waiting 0.22 seconds before NCBI request.
-
     ##       input type provider                               title year
     ## 1  31452104 pmid     ncbi Molegro Virtual Docker for Docking. 2019
     ## 2 999999999 pmid     <NA>                                <NA>   NA
     ## 3      <NA> pmid     <NA>                                <NA>   NA
-    ##          container  doi     pmid pmcid
-    ## 1 Methods Mol Biol <NA> 31452104  <NA>
-    ## 2             <NA> <NA>     <NA>  <NA>
-    ## 3             <NA> <NA>     <NA>  <NA>
+    ##          container                          doi     pmid pmcid
+    ## 1 Methods Mol Biol 10.1007/978-1-4939-9752-7_10 31452104  <NA>
+    ## 2             <NA>                         <NA>     <NA>  <NA>
+    ## 3             <NA>                         <NA>     <NA>  <NA>
     ##                                         url
     ## 1 https://pubmed.ncbi.nlm.nih.gov/31452104/
     ## 2                                      <NA>
@@ -130,11 +120,9 @@ scholidonline::id_links(
 )
 ```
 
-    ## Waiting 0.18 seconds before NCBI request.
-
     ##        query query_type linked_type                    linked_id provider
     ## 1 PMC6784763      pmcid        pmid                     31469695     ncbi
-    ## 3 PMC6784763      pmcid         doi 10.1097/EDE.0000000000001091     ncbi
+    ## 2 PMC6784763      pmcid         doi 10.1097/EDE.0000000000001091     ncbi
 
 And
 [`id_convert()`](https://thomas-rauter.github.io/scholidonline/reference/id_convert.md)
@@ -150,8 +138,6 @@ scholidonline::id_convert(
 )
 ```
 
-    ## Waiting 0.08 seconds before NCBI request.
-
     ## [1] "PMC6784763" NA           NA
 
 Batching is provider- and operation-specific. Some providers offer clean
@@ -163,7 +149,18 @@ For example, batching is used for selected arXiv operations and for
 selected NCBI-backed PMID, PMCID, and DOI operations. These include
 existence checks, metadata retrieval, linked-identifier lookup, and
 supported identifier conversions where the provider response can be
-mapped safely back to the input vector.
+mapped safely back to the input vector. Services limit how many
+identifiers one request may carry, so a long vector is sent in several
+such requests.
+
+In a vector that mixes types, such as a column of PMIDs and PMCIDs read
+with `type = "auto"`, each type’s identifiers are batched together. An
+identifier that appears more than once in the vector is looked up once.
+
+With `provider = "auto"`, identifiers that the first service has no
+answer for go to the next one, which may not accept batches. PMIDs and
+PMCIDs that NCBI has no answer for, for example, go to Europe PMC, one
+throttled request at a time. Name a provider to ask only that one.
 
 NCBI accession types such as GEO, BioProject, RefSeq, SRA, and genome
 assembly use scalar Entrez ESummary requests per identifier. Standalone
@@ -210,12 +207,23 @@ access is intentionally conservative:
 options(scholidonline.arxiv.min_interval = 3)
 ```
 
-NCBI requests use a shorter default interval:
+NCBI requests are 0.4 seconds apart by default, or 0.11 seconds when you
+use an NCBI API key (see “Contact email and NCBI API key” below). NCBI
+allows 3 requests per second without a key, but it counts them by when
+they arrive, so requests sent exactly a third of a second apart can
+still exceed the limit. To set the interval yourself:
 
 ``` r
 
-options(scholidonline.ncbi.min_interval = 0.34)
+options(scholidonline.ncbi.min_interval = 0.4)
 ```
+
+When a service turns a request away with HTTP 429 (too many requests) or
+503 (service unavailable), `scholidonline` sends it once more. It first
+waits as long as the service asks in its `Retry-After` header, or 1
+second if the service doesn’t say, and it doesn’t send the request again
+if the service asks for more than 10 seconds. This retry also happens
+with `options(scholidonline.rate_limit = FALSE)`.
 
 NCBI accession types (GEO, BioProject, RefSeq, SRA, and genome assembly)
 may issue multiple Entrez requests per identifier. Under heavy burst
@@ -232,16 +240,13 @@ Europe PMC requests can also be controlled separately:
 options(scholidonline.epmc.min_interval = 1)
 ```
 
-OpenAlex recommends identifying your application in API requests. You
-can supply a contact address for the polite pool:
+The package waits without saying so. To see a message such as
+`Waiting 0.4 seconds before NCBI request.` when it waits, set:
 
 ``` r
 
-options(scholidonline.openalex.mailto = "you@example.org")
+options(scholidonline.rate_limit.verbose = TRUE)
 ```
-
-When set, this value is appended as a `mailto` query parameter on
-OpenAlex API requests made by `scholidonline`.
 
 These options affect future requests in the current R session. They do
 not change the meaning of results.
@@ -273,3 +278,47 @@ vectorized calls over manual loops. Users who need stricter provider
 etiquette can increase the provider-specific intervals. Users who
 already manage request pacing externally can disable package-managed
 waiting with `options(scholidonline.rate_limit = FALSE)`.
+
+## Contact email and NCBI API key
+
+Every request carries a User-Agent that names the package, its version,
+and its home page. NCBI and Crossref also ask clients to give a contact
+address, and Crossref serves requests that carry one from its “polite”
+pool, which has higher rate limits. To give yours:
+
+``` r
+
+options(scholidonline.email = "you@example.org")
+```
+
+NCBI receives the address as `email`, and Crossref as `mailto`. No other
+service receives it. Requests to NCBI also name the package as `tool`,
+as NCBI asks, whether or not an address is set.
+
+An NCBI API key raises the NCBI limit from 3 to 10 requests per second,
+and `scholidonline` then waits 0.11 seconds between NCBI requests
+instead of 0.4, unless `scholidonline.ncbi.min_interval` says otherwise.
+You can create a key in the settings of your NCBI account. To keep it
+out of scripts you share, put it in the `ENTREZ_KEY` environment
+variable, for example in your `~/.Renviron` file, where the rentrez
+package looks for it too:
+
+    ENTREZ_KEY=your-key
+
+Or set it for the current session:
+
+``` r
+
+options(scholidonline.ncbi.api_key = "your-key")
+```
+
+The option takes precedence over `ENTREZ_KEY`. Set it to `""` to send no
+key even when `ENTREZ_KEY` is set. The key goes only to the NCBI
+E-utilities, not to the PMC ID Converter, which doesn’t use keys. If
+NCBI rejects the key, every E-utilities request fails with HTTP 400 and
+gives `NA`, with a warning that names where the key came from.
+
+OpenAlex no longer uses contact addresses: since February 2026 it
+ignores `mailto` and offers API keys instead. `scholidonline` still
+sends `options(scholidonline.openalex.mailto)` to OpenAlex if you set
+it, but it no longer changes how OpenAlex treats your requests.
